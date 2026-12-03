@@ -11,7 +11,10 @@ import '../state/app_state.dart';
 import '../state/nav_controller.dart';
 import '../theme.dart';
 import 'hadith_detail_page.dart';
+import 'topic_detail_page.dart';
 import 'widgets.dart';
+
+import '../data/hadeeth_repository.dart';
 
 class ChatPage extends StatefulWidget {
   /// The prepared answers are normally read from the bundled asset. Tests can
@@ -492,6 +495,10 @@ class _ChatPageState extends State<ChatPage> {
     );
   }
 
+  /// Tafseer-parity routing (session 20261203_073816_1b2f5e): Razi now cites
+  /// tafseer.id topic pages and ayah deep-links alongside hadith rows. Every
+  /// link that has an in-app screen opens here; only true hadith.id URLs fall
+  /// out to the browser.
   Future<void> _openLink(String? href) async {
     if (href == null) return;
     final uri = Uri.tryParse(href);
@@ -503,7 +510,55 @@ class _ChatPageState extends State<ChatPage> {
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => HadithDetailPage(bookId: book, number: id)));
       return;
     }
+    // hadeeth.id rows Razi cites without query params: hadeeth.id/hadith/<book>/<number>
+    final segs = uri.pathSegments;
+    if (uri.host.endsWith('hadeeth.id') && segs.length >= 3 && segs[0] == 'hadith') {
+      if (!mounted) return;
+      Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => HadithDetailPage(bookId: segs[1], number: segs.sublist(2).join('/'))),
+      );
+      return;
+    }
+    // tafseer.id ayah deep-link -> open the topic-level equivalent: a Quranic
+    // citation has no hadith screen, so it stays a browser hand-off, but a
+    // tafseer TOPIC link is a curated list — resolved below.
+    final fragment = uri.fragment;
+    if (fragment.startsWith('topic/')) {
+      final slug = fragment.substring('topic/'.length);
+      final topic = await _resolveTopicSlug(slug);
+      if (topic != null && mounted) {
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => TopicDetailPage(topic: topic)));
+        return;
+      }
+    }
     final absolute = uri.hasScheme ? uri : Uri.parse('https://hadeeth.id/${href.replaceFirst(RegExp(r'^/+'), '')}');
     await launchUrl(absolute, mode: LaunchMode.externalApplication);
+  }
+
+  /// Matches a tafseer.id topic slug (`sumbangan-sedekah-syarat-syarat-sedekah-…`)
+  /// to the nearest local topic by normalised name overlap. The local topics are
+  /// the fourteen lidwa buckets, so an exact slug hit is rare — this keeps the
+  /// tap in-app when it matches and falls back to the web page when it doesn't.
+  Future<Topic?> _resolveTopicSlug(String slug) async {
+    try {
+      final topics = await context.read<HadeethRepository>().topics();
+      final words = slug.split('-').toSet();
+      Topic? best;
+      int bestScore = 0;
+      for (final topic in topics) {
+        for (final name in [topic.nameEn, topic.nameId]) {
+          final tw = name.toLowerCase().split(RegExp(r'[^a-z0-9]+')).where((w) => w.isNotEmpty).toSet();
+          if (tw.isEmpty) continue;
+          final score = tw.intersection(words).length;
+          if (score > bestScore) {
+            bestScore = score;
+            best = topic;
+          }
+        }
+      }
+      return bestScore >= 1 ? best : null;
+    } catch (_) {
+      return null;
+    }
   }
 }

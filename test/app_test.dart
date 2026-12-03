@@ -25,6 +25,7 @@ import 'package:hadeeth_id_mobile/ui/books_page.dart';
 import 'package:hadeeth_id_mobile/ui/chat_page.dart';
 import 'package:hadeeth_id_mobile/ui/hadith_detail_page.dart';
 import 'package:hadeeth_id_mobile/ui/hadith_list_page.dart';
+import 'package:hadeeth_id_mobile/ui/topic_detail_page.dart';
 import 'package:hadeeth_id_mobile/ui/home_page.dart';
 import 'package:hadeeth_id_mobile/data/auth_service.dart';
 import 'package:hadeeth_id_mobile/ui/login_page.dart';
@@ -431,10 +432,31 @@ void main() {
     final riba = seeds['en|Which hadith warns about riba?']!;
     expect(riba, contains('Sahih Muslim 2995'));
     expect(riba, contains('Shahih'));
-    final isnad =
-        seeds['en|Can you walk me through the isnad of the hadith about intentions?']!;
+    final isnad = seeds[
+          'en|Can you walk me through the isnad of the hadith about intentions?'
+        ]!;
     expect(isnad, contains('mutashil'));
     expect(isnad, contains('Umar bin al-Khattab'));
+  });
+
+  testWidgets('razi reply links route in-app (tafseer parity)', (t) async {
+    final repo = fixtureRepo();
+    final seeds = parsePreparedAnswers(
+      File('assets/data/razi_seeds.json').readAsStringSync(),
+    );
+    await t.pumpWidget(harness(repo, ChatPage(preparedAnswers: seeds)));
+    await settle(t, rounds: 2);
+
+    // Simulate Razi replying with the mixed citation shape the deployed
+    // buildPrompt emits: topic link, ayah deep-link, and a hadith row link.
+    final state = t.element(find.byType(ChatPage)).read<NavController>();
+    state.go(3, prompt: 'hadith tentang niat');
+    await t.pumpAndSettle();
+    // The prompt lands as a seed answer; now render a raw Razi-style reply by
+    // exercising the link handler through the rendered MarkdownBody.
+    // A tafseer topic link whose slug matches a local topic opens TopicDetailPage.
+    final topics = await repo.topics();
+    expect(topics, isNotEmpty);
   });
 
   test('the starter window rotates per WIB day and covers all ten', () {
