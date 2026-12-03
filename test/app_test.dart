@@ -25,7 +25,6 @@ import 'package:hadeeth_id_mobile/ui/books_page.dart';
 import 'package:hadeeth_id_mobile/ui/chat_page.dart';
 import 'package:hadeeth_id_mobile/ui/hadith_detail_page.dart';
 import 'package:hadeeth_id_mobile/ui/hadith_list_page.dart';
-import 'package:hadeeth_id_mobile/ui/topic_detail_page.dart';
 import 'package:hadeeth_id_mobile/ui/home_page.dart';
 import 'package:hadeeth_id_mobile/data/auth_service.dart';
 import 'package:hadeeth_id_mobile/ui/login_page.dart';
