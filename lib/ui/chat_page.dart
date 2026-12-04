@@ -20,9 +20,14 @@ class ChatPage extends StatefulWidget {
   /// The prepared answers are normally read from the bundled asset. Tests can
   /// pass the same map in directly, since `rootBundle` has no assets in a
   /// widget test.
-  const ChatPage({super.key, this.preparedAnswers});
+  ///
+  /// `seedOffset` pins the starting card set. Left null, the app draws a random
+  /// start per launch so repeat visitors see a different three; goldens pass a
+  /// fixed value so the screenshot stays reproducible.
+  const ChatPage({super.key, this.preparedAnswers, this.seedOffset});
 
   final Map<String, String>? preparedAnswers;
+  final int? seedOffset;
 
   @override
   State<ChatPage> createState() => _ChatPageState();
@@ -45,6 +50,7 @@ class _ChatPageState extends State<ChatPage> {
   @override
   void initState() {
     super.initState();
+    _seedOffset = widget.seedOffset ?? randomSeedOffset();
     if (widget.preparedAnswers != null) {
       _seeds = widget.preparedAnswers!;
     } else {

@@ -76,7 +76,7 @@ void main() {
     await shot(t, 'profile_login', const ProfilePage());
   });
   testWidgets('saved', (t) => shot(t, 'saved', const SavedPage()));
-  testWidgets('chat', (t) => shot(t, 'chat', const ChatPage()));
+  testWidgets('chat', (t) => shot(t, 'chat', const ChatPage(seedOffset: 0)));
   testWidgets('hadith detail', (t) => shot(t, 'hadith_detail', const HadithDetailPage(bookId: 'bukhari', number: '1')));
   testWidgets('home dark', (t) => shot(t, 'home_dark', const HomePage(), dark: true));
   testWidgets('hadith detail dark', (t) => shot(t, 'hadith_detail_dark', const HadithDetailPage(bookId: 'bukhari', number: '1'), dark: true));

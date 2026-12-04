@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 /// The ten starter questions shipped with verified answers in
 /// `assets/data/razi_seeds.json`. Both languages carry the same ten topics.
@@ -47,6 +48,13 @@ List<String> preparedWindow(String lang, int day, int offset, {int size = 3}) {
   final start = ((day * size) + offset) % all.length;
   return List.generate(size, (i) => all[(start + i) % all.length]);
 }
+
+/// A random start point inside the ten questions, drawn once per launch.
+/// The day-based window above is deterministic on purpose (it keeps goldens and
+/// tests stable), so randomness is layered on top of it as an offset rather
+/// than replacing it. Pair with [preparedWindow] using the same `size`.
+int randomSeedOffset([Random? rng, int questionCount = 10]) =>
+    (rng ?? Random()).nextInt(questionCount);
 
 /// Two questions for the home AI card. Offset 6 keeps them different from the
 /// first cards on the chat screen while staying inside the ten prepared ones.

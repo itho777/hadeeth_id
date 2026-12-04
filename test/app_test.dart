@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
@@ -388,7 +389,7 @@ void main() {
       File('assets/data/razi_seeds.json').readAsStringSync(),
     );
     await t.pumpWidget(
-      harness(fixtureRepo(), ChatPage(preparedAnswers: seeds)),
+      harness(fixtureRepo(), ChatPage(preparedAnswers: seeds, seedOffset: 0)),
     );
     await settle(t, rounds: 2);
     final day = wibDayNumber();
@@ -469,6 +470,27 @@ void main() {
       seen.addAll(preparedWindow('en', day, offset));
     }
     expect(seen.length, 10);
+  });
+
+  test('random start offsets give varying triples of distinct questions', () {
+    final day = wibDayNumber();
+    final rng = Random(7);
+    final triples = <List<String>>[];
+    for (var i = 0; i < 12; i++) {
+      final block = preparedWindow('en', day, randomSeedOffset(rng));
+      expect(block.length, 3);
+      expect(block.toSet().length, 3, reason: 'a block repeated a question');
+      triples.add(block);
+    }
+    // With 12 draws the same triple must not always come back.
+    expect(triples.map((b) => b.join('|')).toSet().length, greaterThan(1));
+    // Every draw still stays inside the answered set.
+    final seeds = parsePreparedAnswers(
+      File('assets/data/razi_seeds.json').readAsStringSync(),
+    );
+    for (final q in triples.expand((b) => b)) {
+      expect(seeds.containsKey('en|$q'), isTrue, reason: 'unanswered: $q');
+    }
   });
 
   test('edition selector drops Arabic and anything the tabs already show', () {
