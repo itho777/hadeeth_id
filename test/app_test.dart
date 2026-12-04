@@ -330,6 +330,42 @@ void main() {
     expect(find.byType(ListView).evaluate().isNotEmpty, isTrue);
   });
 
+  testWidgets('long arabic rows collapse with a More button', (tester) async {
+    final repo = fixtureRepo();
+    Book? book;
+    Chapter? chapter;
+    await tester.runAsync(() async {
+      book = (await repo.books()).firstWhere((b) => b.id == 'bukhari');
+      chapter = (await repo.chapters('bukhari')).first;
+    });
+    await tester.pumpWidget(
+      harness(repo, HadithListPage(book: book!, chapter: chapter)),
+    );
+    await settle(tester, rounds: 12);
+
+    // bukhhari #7 in the fixture carries a long matn; its block must be
+    // clamped with the expand affordance rather than eating the whole card.
+    final moreButtons = find.text('More');
+    expect(moreButtons, findsWidgets);
+    await tester.tap(moreButtons.first);
+    await tester.pumpAndSettle();
+    expect(find.text('Less'), findsWidgets);
+    await tester.tap(find.text('Less').first);
+    await tester.pumpAndSettle();
+    expect(find.text('More'), findsWidgets);
+  });
+
+  testWidgets('settings opens the offline library from the data section', (tester) async {
+    await tester.pumpWidget(harness(fixtureRepo(), const SettingsPage()));
+    await settle(tester, rounds: 6);
+    await tester.drag(find.byType(ListView).first, const Offset(0, -600));
+    await settle(tester, rounds: 2);
+    expect(find.text('Offline collections'), findsOneWidget);
+    await tester.tap(find.text('Offline collections'));
+    await settle(tester, rounds: 6);
+    expect(find.text('Offline library'), findsOneWidget);
+  });
+
   testWidgets(
     'search page hydrates an ids-only hit into matn and translation',
     (tester) async {

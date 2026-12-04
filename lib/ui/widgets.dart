@@ -173,25 +173,95 @@ class GradeBadge extends StatelessWidget {
   }
 }
 
-class ArabicBlock extends StatelessWidget {
-  const ArabicBlock({super.key, required this.text, this.size, this.align = TextAlign.right, this.color, this.italic = false});
+class ArabicBlock extends StatefulWidget {
+  const ArabicBlock({
+    super.key,
+    required this.text,
+    this.size,
+    this.align = TextAlign.right,
+    this.color,
+    this.italic = false,
+    this.maxLines,
+    this.expandable = false,
+    this.language = 'en',
+  });
 
   final String text;
   final double? size;
   final TextAlign align;
   final Color? color;
   final bool italic;
+  final int? maxLines;
+  final bool expandable;
+  final String language;
+
+  @override
+  State<ArabicBlock> createState() => _ArabicBlockState();
+}
+
+class _ArabicBlockState extends State<ArabicBlock> {
+  bool _expanded = false;
 
   @override
   Widget build(BuildContext context) {
     final p = context.p;
-    return Directionality(
+    final textStyle = HText.arabic(widget.size ?? 27).copyWith(color: widget.color ?? p.textPrimary);
+    final text = widget.text.isEmpty ? '—' : widget.text;
+    final directionText = Directionality(
       textDirection: TextDirection.rtl,
       child: Text(
-        text.isEmpty ? '—' : text,
-        textAlign: align,
-        style: HText.arabic(size ?? 27).copyWith(color: color ?? p.textPrimary),
+        text,
+        textAlign: widget.align,
+        style: textStyle,
+        maxLines: widget.expandable && !_expanded ? widget.maxLines : null,
+        overflow: widget.expandable && !_expanded ? TextOverflow.ellipsis : TextOverflow.clip,
       ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (widget.expandable && widget.maxLines != null && !_expanded)
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final painter = TextPainter(
+                text: TextSpan(text: text, style: textStyle),
+                textDirection: TextDirection.rtl,
+                maxLines: widget.maxLines,
+              )..layout(maxWidth: constraints.maxWidth);
+              final isTruncated = painter.didExceedMaxLines;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  directionText,
+                  if (isTruncated)
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: TextButton(
+                        onPressed: () => setState(() => _expanded = true),
+                        child: Text(
+                          widget.language == 'id' ? 'Selengkapnya' : 'More',
+                          style: HText.labelSm.copyWith(color: p.emerald),
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
+          )
+        else
+          directionText,
+        if (widget.expandable && _expanded)
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: TextButton(
+              onPressed: () => setState(() => _expanded = false),
+              child: Text(
+                widget.language == 'id' ? 'Lebih sedikit' : 'Less',
+                style: HText.labelSm.copyWith(color: p.emerald),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

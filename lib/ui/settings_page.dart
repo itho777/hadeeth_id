@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../data/auth_service.dart';
+import '../data/hadeeth_repository.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import 'donate_sheet.dart';
@@ -323,9 +324,9 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
             const SizedBox(height: 10),
             CardSurface(
-              onTap: () => Navigator.of(
-                context,
-              ).push(MaterialPageRoute(builder: (_) => const DownloadsPage())),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const DownloadsPage()),
+              ),
               child: Row(
                 children: [
                   Icon(Icons.download_outlined, size: 19, color: p.gold),

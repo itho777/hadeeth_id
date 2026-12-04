@@ -123,7 +123,7 @@ class _HadithListPageState extends State<HadithListPage> {
                             final h = _items[i];
                             return Padding(
                               padding: const EdgeInsets.only(bottom: 12),
-                              child: _card(context, h, lang),
+                              child: _card(context, h, lang, i),
                             );
                           },
                         ),
@@ -134,7 +134,7 @@ class _HadithListPageState extends State<HadithListPage> {
     );
   }
 
-  Widget _card(BuildContext context, Hadith h, String lang) {
+  Widget _card(BuildContext context, Hadith h, String lang, int index) {
     final p = context.p;
     final narrator = h.rawis.isNotEmpty ? h.rawis.first.name : '';
     return CardSurface(
@@ -159,7 +159,16 @@ class _HadithListPageState extends State<HadithListPage> {
             ],
           ),
           const SizedBox(height: 12),
-          ArabicBlock(text: h.textAr, size: 21, align: TextAlign.right, color: p.textPrimary),
+          ArabicBlock(
+            key: ValueKey('hadith-arabic-${h.key}'),
+            text: h.textAr,
+            size: 21,
+            align: TextAlign.right,
+            color: p.textPrimary,
+            maxLines: 5,
+            expandable: true,
+            language: lang,
+          ),
           const SizedBox(height: 12),
           Text(
             h.translation(lang),
