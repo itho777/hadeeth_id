@@ -316,7 +316,7 @@ class _ChatPageState extends State<ChatPage> {
         const SizedBox(height: 2),
         Center(
           child: TextButton.icon(
-            onPressed: () => setState(() => _seedOffset += 4),
+            onPressed: () => setState(() => _seedOffset += 3),
             icon: Icon(Icons.refresh_rounded, size: 14, color: p.emerald),
             label: Text(t('More questions', 'Pertanyaan lain', lang),
                 style: HText.labelSm.copyWith(color: p.emerald, fontSize: 11)),

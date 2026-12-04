@@ -398,7 +398,7 @@ void main() {
     // "More questions" advances the window so all ten are reachable today.
     await t.tap(find.text('More questions'));
     await t.pumpAndSettle();
-    final nextWindow = preparedWindow('en', day, 4);
+    final nextWindow = preparedWindow('en', day, 3);
     expect(find.text(nextWindow.first), findsOneWidget);
     expect(find.text(firstWindow.first), findsNothing);
 
@@ -465,7 +465,7 @@ void main() {
       isNot(preparedWindow('en', day + 1, 0)),
     );
     final seen = <String>{};
-    for (var offset = 0; offset < 12; offset += 4) {
+    for (var offset = 0; offset < 12; offset += 3) {
       seen.addAll(preparedWindow('en', day, offset));
     }
     expect(seen.length, 10);

@@ -39,19 +39,19 @@ int wibDayNumber([DateTime? now]) {
       86400000;
 }
 
-/// Four of the ten questions, window starting at `day * 4 + offset`. The day
+/// Three of the ten questions, window starting at `day * size + offset`. The day
 /// changes the set; "more questions" advances the offset so all ten are
 /// reachable without waiting for tomorrow.
-List<String> preparedWindow(String lang, int day, int offset, {int size = 4}) {
+List<String> preparedWindow(String lang, int day, int offset, {int size = 3}) {
   final all = preparedQuestions(lang);
   final start = ((day * size) + offset) % all.length;
   return List.generate(size, (i) => all[(start + i) % all.length]);
 }
 
-/// Two questions for the home AI card. Offset 8 keeps them different from the
+/// Two questions for the home AI card. Offset 6 keeps them different from the
 /// first cards on the chat screen while staying inside the ten prepared ones.
 List<String> homeSamples(String lang, int day) =>
-    preparedWindow(lang, day, 8).take(2).toList();
+    preparedWindow(lang, day, 6).take(2).toList();
 
 Map<String, String> parsePreparedAnswers(String raw) {
   final data = jsonDecode(raw) as Map<String, dynamic>;
