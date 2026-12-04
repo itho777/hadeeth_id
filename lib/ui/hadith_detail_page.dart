@@ -112,7 +112,7 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
     final book = _bookTitle;
     final ref = '$book, ${t('Hadith', 'Hadis', lang)} ${h.number}';
     final body = h.translation(lang);
-    return '$body\n\n— $ref${h.grade.isNotEmpty ? ' (${h.grade})' : ''}\nhadeeth.id';
+    return '$body\n\n— $ref${h.displayGrade.isNotEmpty ? ' (${h.displayGrade})' : ''}\nhadeeth.id';
   }
 
   @override
@@ -188,7 +188,7 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
           child: Text('#${h.number}', style: HText.label.copyWith(color: p.emerald, fontSize: 11)),
         ),
         const SizedBox(width: 8),
-        GradeBadge(label: h.grade.isNotEmpty ? h.grade : t('Hadith', 'Hadis', lang), tier: h.tier, small: true),
+        GradeBadge(label: h.displayGrade.isNotEmpty ? h.displayGrade : t('Hadith', 'Hadis', lang), tier: h.tier, small: true),
         if (h.status.isNotEmpty) ...[
           const SizedBox(width: 8),
           GradeBadge(label: h.status, tier: 'unknown', small: true),
@@ -567,7 +567,7 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Flexible(child: GradeBadge(label: h.grade, tier: h.tier)),
+                  GradeBadge(label: h.displayGrade, tier: h.tier),
                   if (h.status.isNotEmpty) ...[
                     const SizedBox(width: 8),
                     Flexible(child: Text(h.status, style: HText.bodySm.copyWith(color: p.textMuted))),

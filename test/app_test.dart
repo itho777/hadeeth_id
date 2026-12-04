@@ -493,6 +493,27 @@ void main() {
     }
   });
 
+  test('truncated source grade displays the full Isnad Dha\'if label', () {
+    final h = Hadith.fromJson({
+      'book': 'ahmad',
+      'hadith_number': '17365',
+      'grade': 'Isnad Dha',
+      'grade_id': 'Isnad Dha',
+      'gradings': [
+        {'src': 'lidwa', 'src_label': 'Lidwa / Irsyad', 'by': 'Lidwa / Irsyad', 'grade': 'Isnad Dha'},
+      ],
+    });
+    expect(h.displayGrade, 'Isnad Dha\'if');
+    expect(h.tier, 'daif');
+
+    final alreadyFull = Hadith.fromJson({
+      'book': 'ahmad',
+      'hadith_number': '17365',
+      'grade': 'Isnad Dha\'if',
+    });
+    expect(alreadyFull.displayGrade, 'Isnad Dha\'if');
+  });
+
   test('edition selector drops Arabic and anything the tabs already show', () {
     final h = Hadith.fromJson({
       'book': 'bukhari',

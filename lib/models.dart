@@ -314,12 +314,18 @@ class Hadith {
   /// Get all available language codes
   List<String> get availableLanguages => allTranslations.keys.toList()..sort();
 
+  /// Expand the source's truncated display value "Isnad Dha" to its full
+  /// conventional grade. Keep the matching exact so unrelated values are not
+  /// rewritten; the source itself remains unchanged elsewhere.
+  String get displayGrade =>
+      grade.trim().toLowerCase() == 'isnad dha' ? 'Isnad Dha\'if' : grade;
+
   /// Grade tier used for the badge colour.
   String get tier {
     final g = '${grade.isNotEmpty ? grade : ''} ${gradeId.isNotEmpty ? gradeId : ''}'.toLowerCase();
     if (g.contains('shahih') || g.contains('sahih') || g.contains('صحيح')) return 'sahih';
     if (g.contains('hasan') || g.contains('حسن')) return 'hasan';
-    if (g.contains('dhaif') || g.contains('daif') || g.contains('ضعيف')) return 'daif';
+    if (g.contains('dha') || g.contains('daif') || g.contains('ضعيف')) return 'daif';
     return 'unknown';
   }
 
