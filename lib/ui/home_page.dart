@@ -136,19 +136,6 @@ class _HomePageState extends State<HomePage> {
               ),
               const SizedBox(height: 26),
 
-              const SectionLabel(icon: Icons.auto_stories_outlined, text: 'HADITH OF THE DAY / HADIS HARI INI'),
-              const SizedBox(height: 10),
-              FutureBuilder<Hadith?>(
-                future: _hotd,
-                builder: (context, snap) {
-                  if (!snap.hasData) return const CardSurface(child: LoadingBlock(message: 'Loading hadith of the day…'));
-                  final h = snap.data;
-                  if (h == null) return CardSurface(child: Text(t('Hadith unavailable.', 'Hadis belum dapat dimuat.', lang), style: HText.bodySm));
-                  return _hotdCard(context, h, lang, state);
-                },
-              ),
-              const SizedBox(height: 26),
-
               if (state.lastRead.isNotEmpty) ...[
                 const SectionLabel(icon: Icons.bookmark_border, text: 'CONTINUE READING / LANJUTKAN BACA'),
                 const SizedBox(height: 10),
@@ -208,6 +195,19 @@ class _HomePageState extends State<HomePage> {
               const SizedBox(height: 18),
 
               _askAiCard(context, lang),
+              const SizedBox(height: 26),
+
+              const SectionLabel(icon: Icons.auto_stories_outlined, text: 'HADITH OF THE DAY / HADIS HARI INI'),
+              const SizedBox(height: 10),
+              FutureBuilder<Hadith?>(
+                future: _hotd,
+                builder: (context, snap) {
+                  if (!snap.hasData) return const CardSurface(child: LoadingBlock(message: 'Loading hadith of the day…'));
+                  final h = snap.data;
+                  if (h == null) return CardSurface(child: Text(t('Hadith unavailable.', 'Hadis belum dapat dimuat.', lang), style: HText.bodySm));
+                  return _hotdCard(context, h, lang, state);
+                },
+              ),
               const SizedBox(height: 26),
 
               const SectionLabel(icon: Icons.explore_outlined, text: 'TOPICS & CONCEPTS / TEMA'),
