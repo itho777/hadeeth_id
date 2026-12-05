@@ -68,6 +68,8 @@ class HadeethRepository {
   List<TopicEntry>? _topicIndex;
   List<Rawi>? _rawis;
   Map<String, Rawi>? _rawiById;
+  final Map<String, Future<List<Map<String, dynamic>>>> _crossLinkCache = {};
+  final Map<String, Future<Syarah?>> _syarahCache = {};
 
   static String indexPath(String book) => 'api/${book}_index.ndjson';
   static String rowsPath(String book) => 'api/$book.ndjson';
@@ -115,6 +117,139 @@ class HadeethRepository {
     return list;
   }
 
+  Future<List<Map<String, dynamic>>> _crossLinks(String bookId) async {
+    if (_crossLinkCache.containsKey(bookId)) {
+      return _crossLinkCache[bookId]!;
+    }
+    final rows = await remote.fetchNdjson('links/cross_links.ndjson');
+    final row = rows.where((r) => '${r['k'] ?? ''}' == bookId).firstOrNull;
+    final value = row?['v'];
+    final links = value is! Map
+        ? <Map<String, dynamic>>[]
+        : value.entries.map((entry) => <String, dynamic>{
+            'number': '${entry.key}',
+            'refs': (entry.value is List ? entry.value as List : [entry.value])
+                .map((ref) => '$ref')
+                .toList(),
+          }).toList();
+    _crossLinkCache[bookId] = Future.value(links);
+    return links;
+  }
+
+  /// Hydrate only missing fields from the first confirmed cross-reference.
+  /// Cross-link refs are source-book native numbers (e.g. Muslim #4781); never
+  /// reinterpret them as the destination book's numbering. Probable matches are
+  /// deliberately excluded because the matched API endpoint already provides
+  /// curated/confirmed mapping records for the stronger route.
+  Future<Hadith> _completeFromLinkedSources(Hadith native) async =>
+      _mergeLinkedCandidates(native, await _crossLinkedCandidates(native));
+
+  Future<List<Hadith>> _crossLinkedCandidates(Hadith native) async {
+    final wantsLinkedData = native.rawis.isEmpty ||
+        native.grade.isEmpty ||
+        native.gradings.isEmpty ||
+        native.textEn.isEmpty ||
+        native.textId.isEmpty ||
+        native.availableLanguages.length < 3;
+    if (!wantsLinkedData) return const [];
+
+    final crossRows = await _crossLinks(native.bookId);
+    final link = crossRows.where((r) => r['number'] == native.number).firstOrNull;
+    final refs = link?['refs'] as List<String>? ?? const <String>[];
+    if (refs.isEmpty) return const [];
+
+    // Refs use source-book native numbering; only accept an exact row match.
+    final candidates = <Hadith>[];
+    for (final ref in refs) {
+      final colon = ref.indexOf(':');
+      if (colon <= 0 || colon == ref.length - 1) continue;
+      final sourceBook = ref.substring(0, colon);
+      final sourceNumber = ref.substring(colon + 1);
+      final candidate = await getHadith(sourceBook, sourceNumber);
+      if (candidate == null || candidate.number != sourceNumber) continue;
+      candidates.add(candidate);
+    }
+    candidates.sort((a, b) {
+      final aScore = (a.rawis.isNotEmpty ? 4 : 0) + (a.gradings.isNotEmpty ? 2 : 0) + (a.grade.isNotEmpty ? 1 : 0);
+      final bScore = (b.rawis.isNotEmpty ? 4 : 0) + (b.gradings.isNotEmpty ? 2 : 0) + (b.grade.isNotEmpty ? 1 : 0);
+      return bScore.compareTo(aScore);
+    });
+    return candidates;
+  }
+
+  Hadith _mergeLinkedCandidates(Hadith native, List<Hadith> candidates) {
+    if (candidates.isEmpty) return native;
+    var textEn = native.textEn;
+    var textId = native.textId;
+    var grade = native.grade;
+    var gradeId = native.gradeId;
+    var rawis = native.rawis;
+    var gradings = native.gradings;
+    var otherTexts = <String, List<Map<String, String>>>{
+      for (final entry in native.otherTexts.entries) entry.key: List<Map<String, String>>.from(entry.value),
+    };
+    final usedSources = <String>{};
+
+    for (final source in candidates) {
+      final label = source.bookId == 'bukhari'
+          ? 'Sahih al-Bukhari #${source.number}'
+          : source.bookId == 'muslim'
+              ? 'Sahih Muslim #${source.number}'
+              : '${source.bookId} #${source.number}';
+      if (textEn.isEmpty && source.textEn.isNotEmpty) {
+        textEn = source.textEn;
+        usedSources.add(label);
+      }
+      if (textId.isEmpty && source.textId.isNotEmpty) {
+        textId = source.textId;
+        usedSources.add(label);
+      }
+      for (final entry in source.otherTexts.entries) {
+        final existing = otherTexts[entry.key] ?? <Map<String, String>>[];
+        final known = existing.map((e) => e['text']).toSet();
+        final additions = entry.value.where((e) => !known.contains(e['text'])).toList();
+        if (additions.isNotEmpty) {
+          otherTexts[entry.key] = [...existing, ...additions];
+          usedSources.add(label);
+        }
+      }
+      if (rawis.isEmpty && source.rawis.isNotEmpty) {
+        rawis = source.rawis;
+        usedSources.add(label);
+      }
+      if (gradings.isEmpty && source.gradings.isNotEmpty) {
+        gradings = source.gradings;
+        usedSources.add(label);
+      }
+      if (grade.isEmpty && source.grade.isNotEmpty) {
+        grade = source.grade;
+        usedSources.add(label);
+      }
+      if (gradeId.isEmpty && source.gradeId.isNotEmpty) {
+        gradeId = source.gradeId;
+        usedSources.add(label);
+      }
+    }
+
+    if (usedSources.isEmpty) return native;
+    final sourceList = usedSources.join(', ');
+    return native.copyWith(
+      textEn: textEn,
+      textId: textId,
+      rawis: rawis,
+      grade: grade,
+      gradeId: gradeId,
+      gradings: gradings,
+      otherTexts: otherTexts,
+      sourceNote: 'Missing fields were filled from confirmed linked source data: $sourceList.',
+      sourceNoteId: 'Data yang kosong dilengkapi dari sumber tertaut terkonfirmasi: $sourceList.',
+    );
+  }
+
+  /// Test seam: merge explicit confirmed linked rows without network access.
+  Future<Hadith> completeFromLinkedSourcesForTest(Hadith native, Hadith linked) async =>
+      _mergeLinkedCandidates(native, [linked]);
+
   Future<List<IndexEntry>> index(String bookId, {bool refresh = false}) async {
     if (_index.containsKey(bookId) && !refresh) return _index[bookId]!;
     final text = await _read(indexPath(bookId));
@@ -155,7 +290,8 @@ class HadeethRepository {
       }
     }
     pick ??= rows.first;
-    return Hadith.fromJson(pick, bookIdFallback: bookId);
+    final native = Hadith.fromJson(pick, bookIdFallback: bookId);
+    return _completeFromLinkedSources(native);
   }
 
   /// Load every row of a book (full download / offline bootstrap).
@@ -177,7 +313,12 @@ class HadeethRepository {
       entries = idx.where((e) => e.i >= chapter.hadithStart && e.i <= chapter.hadithEnd).toList();
     }
     if (entries.isEmpty) return const [];
-    return _fetchEntries(bookId, entries);
+    final nativeRows = await _fetchEntries(bookId, entries);
+    final completed = <Hadith>[];
+    for (final h in nativeRows) {
+      completed.add(await _completeFromLinkedSources(h));
+    }
+    return completed;
   }
 
   /// Sequential reading page for a whole book, used by "Read sequential".
@@ -185,7 +326,12 @@ class HadeethRepository {
     final idx = await index(bookId);
     if (idx.isEmpty) return const [];
     final slice = idx.skip(offset).take(limit).toList();
-    return _fetchEntries(bookId, slice);
+    final page = await _fetchEntries(bookId, slice);
+    final completed = <Hadith>[];
+    for (final h in page) {
+      completed.add(await _completeFromLinkedSources(h));
+    }
+    return completed;
   }
 
   Future<List<Hadith>> hadithsByNumbers(String bookId, List<String> numbers) async {
@@ -198,7 +344,12 @@ class HadeethRepository {
       if (e != null) entries.add(e);
     }
     entries.sort((a, b) => a.start.compareTo(b.start));
-    return _fetchEntries(bookId, entries);
+    final nativeRows = await _fetchEntries(bookId, entries);
+    final completed = <Hadith>[];
+    for (final h in nativeRows) {
+      completed.add(await _completeFromLinkedSources(h));
+    }
+    return completed;
   }
 
   Future<List<Hadith>> _fetchEntries(String bookId, List<IndexEntry> entries) async {
@@ -351,12 +502,45 @@ class HadeethRepository {
     return getHadith('bukhari', '1');
   }
 
-  /// Fetch syarah/commentary for a hadith from R2.
-  /// Path: data/commentaries/{book}_{number}.json
-  Future<Syarah?> getSyarah(String bookId, String number) async {
-    final path = 'data/commentaries/${bookId}_${number}.json';
-    final res = await remote.searchText(path);
-    if (res == null) return null;
-    return Syarah.fromJson(res);
+  Future<Syarah?> getSyarah(String bookId, String number) {
+    final key = '$bookId:$number';
+    if (_syarahCache.containsKey(key)) return _syarahCache[key]!;
+    final future = _loadSyarah(bookId, number);
+    _syarahCache[key] = future;
+    return future;
+  }
+
+  Future<Syarah?> _loadSyarah(String bookId, String number) async {
+    String str(dynamic value, [String fallback = '']) => value == null ? fallback : '$value';
+    final index = await remote.fetchNdjson(
+      'commentaries/matched/${bookId}_index.ndjson',
+    );
+    final item = index.where((entry) => '${entry['n'] ?? ''}' == number).firstOrNull;
+    if (item == null) return null;
+    final start = (item['s'] as num?)?.toInt();
+    final end = (item['e'] as num?)?.toInt();
+    if (start == null || end == null || end < start) return null;
+    final text = await remote.fetchRange(
+      'commentaries/matched/$bookId.ndjson',
+      start,
+      end,
+    );
+    final first = parseNdjson(text).whereType<Map>().firstOrNull;
+    if (first == null) return null;
+    final j = first.cast<String, dynamic>();
+    final explanation = str(j['explanation_ar'], str(j['syarah_ar']));
+    if (explanation.isEmpty) return null;
+    return Syarah(
+      bookId: bookId,
+      anchorId: str(j['anchor_id'], number),
+      source: str(j['source_name_en'], str(j['source_name_id'], str(j['source_key']))),
+      hadithAr: '',
+      rawi: '',
+      muhaddith: '',
+      masdar: str(j['source_title_full'], str(j['source_name_en'])),
+      grade: '',
+      takhrij: '',
+      syarahAr: explanation,
+    );
   }
 }

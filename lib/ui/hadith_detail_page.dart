@@ -79,7 +79,6 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
         }
       }
       final neighbours = await repo.neighbours(widget.bookId, h.number);
-      // Fetch syarah if available
       final syarah = await repo.getSyarah(widget.bookId, h.number);
       if (!mounted) return;
       setState(() {
@@ -154,6 +153,10 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
                           padding: const EdgeInsets.fromLTRB(16, 14, 16, 120),
                           children: [
                             _metaRow(context, _hadith!, lang),
+                            if (_hadith!.sourceNote.isNotEmpty) ...[
+                              const SizedBox(height: 8),
+                              _sourceNote(context, _hadith!, lang),
+                            ],
                             const SizedBox(height: 14),
                             _matnCard(context, _hadith!, state, lang),
                             const SizedBox(height: 18),
@@ -171,6 +174,26 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
         ),
       ),
       bottomNavigationBar: _hadith == null ? null : _bottomBar(context, _hadith!, state, lang),
+    );
+  }
+
+  Widget _sourceNote(BuildContext context, Hadith h, String lang) {
+    final p = context.p;
+    return CardSurface(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.info_outline_rounded, size: 15, color: p.gold),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              lang == 'id' ? h.sourceNoteId : h.sourceNote,
+              style: HText.labelSm.copyWith(color: p.textMuted, height: 1.4),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -626,7 +649,7 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
   Widget _actionsCard(BuildContext context, Hadith h, String lang) {
     final state = context.read<AppState>();
     final saved = state.isBookmarked(h.bookId, h.number);
-    final hasSyarah = h.syarah != null;
+    final hasSyarah = h.syarah != null && h.syarah!.syarahAr.isNotEmpty;
     return Row(
       children: [
         Expanded(

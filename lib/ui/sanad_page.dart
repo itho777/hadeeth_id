@@ -46,7 +46,8 @@ class _SanadPageState extends State<SanadPage> {
   @override
   Widget build(BuildContext context) {
     final p = context.p;
-    final lang = context.watch<AppState>().lang;
+    final state = context.watch<AppState>();
+    final lang = state.lang;
     final h = widget.hadith;
     final chain = h.rawis;
 
@@ -66,6 +67,16 @@ class _SanadPageState extends State<SanadPage> {
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
                 children: [
                   _summary(context, h, chain.length, lang),
+                  if (h.sourceNote.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    CardSurface(
+                      padding: const EdgeInsets.all(12),
+                      child: Text(
+                        lang == 'id' ? h.sourceNoteId : h.sourceNote,
+                        style: HText.labelSm.copyWith(color: p.textMuted, height: 1.4),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 22),
                   SectionLabel(icon: Icons.account_tree_outlined, text: t('TRANSMISSION CHAIN', 'RANTAI PERIWAYATAN')),
                   const SizedBox(height: 4),

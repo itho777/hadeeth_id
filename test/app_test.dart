@@ -108,6 +108,16 @@ http.Client fixtureClient({bool hotdPin = true}) {
   });
 }
 
+class _LinkedSourceRepositoryFixture extends HadeethRepository {
+  _LinkedSourceRepositoryFixture()
+      : super(remote: R2Client(client: http.Client()), local: LocalStore.at(Directory.systemTemp.createTempSync('linked_source_')));
+}
+
+class _UnlinkedSourceRepositoryFixture extends HadeethRepository {
+  _UnlinkedSourceRepositoryFixture()
+      : super(remote: R2Client(client: http.Client()), local: LocalStore.at(Directory.systemTemp.createTempSync('unlinked_source_')));
+}
+
 HadeethRepository fixtureRepo({bool hotdPin = true}) => HadeethRepository(
   remote: R2Client(client: fixtureClient(hotdPin: hotdPin)),
   local: LocalStore.at(Directory.systemTemp.createTempSync('hadeeth_repo_')),
@@ -289,6 +299,28 @@ void main() {
     await tester.pumpWidget(harness(fixtureRepo(), const BooksPage()));
     await settle(tester);
     expect(find.textContaining('Bukhari').evaluate().isNotEmpty, isTrue);
+  });
+
+  test('confirmed linked source hydration fills only missing fields and cites source', () async {
+    final repo = _LinkedSourceRepositoryFixture();
+    final native = Hadith.fromJson({'book':'nawawi','id':'4','hadith_number':'4','text_ar':'native matn','text_en':'','text_id':'','rawis':[],'grade':'','grade_id':'','gradings':[],'translations':{}});
+    final linked = Hadith.fromJson({'book':'bukhari','id':'51','hadith_number':'51','text_ar':'linked matn','text_en':'English from confirmed source','text_id':'','rawis':[{'name':'Narrator A','id':'lidwa_1'},{'name':'Narrator B','id':'lidwa_2'}],'grade':'Shahih','grade_id':'Shahih','gradings':[{'src':'lidwa','src_label':'Lidwa / Irsyad','by':'Lidwa','grade':'Shahih'}],'translations':{'fra':[{'source':'lidwa','text':'French linked text'}]}});
+    final hydrated = await repo.completeFromLinkedSourcesForTest(native, linked);
+    expect(hydrated.textEn, 'English from confirmed source');
+    expect(hydrated.rawis, hasLength(2));
+    expect(hydrated.grade, 'Shahih');
+    expect(hydrated.gradings.single.sourceLabel, 'Lidwa / Irsyad');
+    expect(hydrated.sourceNote, contains('Sahih al-Bukhari #51'));
+    expect(hydrated.sourceNoteId, contains('Sahih al-Bukhari #51'));
+  });
+
+  test('no cross-link means native row remains untouched', () async {
+    final repo = _UnlinkedSourceRepositoryFixture();
+    final native = Hadith.fromJson({'book':'nawawi','id':'12','hadith_number':'12','text_ar':'native matn','text_en':'Native English','text_id':'','rawis':[],'grade':'','grade_id':'','gradings':[],'translations':{}});
+    final hydrated = await repo.completeFromLinkedSourcesForTest(native, native);
+    expect(hydrated.textEn, 'Native English');
+    expect(hydrated.rawis, isEmpty);
+    expect(hydrated.sourceNote, isEmpty);
   });
 
   testWidgets('hadith detail renders the Arabic matn from the CDN row', (

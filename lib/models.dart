@@ -264,6 +264,8 @@ class Hadith {
     required this.chapterId,
     required this.otherTexts,
     this.syarah,
+    this.sourceNote = '',
+    this.sourceNoteId = '',
   });
 
   final String id;
@@ -282,6 +284,11 @@ class Hadith {
   final String chapterId;
   final Map<String, List<Map<String, String>>> otherTexts;
   final Syarah? syarah;
+
+  /// Reader provenance note: identifies linked source datasets used to fill
+  /// fields absent from this collection's native row.
+  final String sourceNote;
+  final String sourceNoteId;
 
   String get key => '$bookId:$number';
 
@@ -348,13 +355,7 @@ class Hadith {
     }
     final lidwa = j['lidwa_id'];
     final lidwaIds = lidwa is List ? lidwa.map((e) => e.toString()).toList() : (lidwa == null || lidwa.toString().isEmpty ? <String>[] : [lidwa.toString()]);
-    
-    // Parse syarah if available
-    Syarah? syarah;
-    if (j['syarah'] is Map) {
-      syarah = Syarah.fromJson((j['syarah'] as Map).cast<String, dynamic>());
-    }
-    
+
     return Hadith(
       id: _asString(j['id']),
       bookId: _asString(j['book'], bookIdFallback ?? ''),
@@ -371,7 +372,11 @@ class Hadith {
       gradings: (j['gradings'] as List?)?.whereType<Map>().map((e) => Grading.fromJson(e.cast<String, dynamic>())).toList() ?? const [],
       chapterId: _asString(j['chapter_id']),
       otherTexts: other,
-      syarah: syarah,
+      sourceNote: _asString(j['source_note']),
+      sourceNoteId: _asString(j['source_note_id']),
+      syarah: j['syarah'] is Map
+          ? Syarah.fromJson((j['syarah'] as Map).cast<String, dynamic>())
+          : null,
     );
   }
 
@@ -392,6 +397,8 @@ class Hadith {
     String? chapterId,
     Map<String, List<Map<String, String>>>? otherTexts,
     Syarah? syarah,
+    String? sourceNote,
+    String? sourceNoteId,
   }) {
     return Hadith(
       id: id ?? this.id,
@@ -410,6 +417,8 @@ class Hadith {
       chapterId: chapterId ?? this.chapterId,
       otherTexts: otherTexts ?? this.otherTexts,
       syarah: syarah ?? this.syarah,
+      sourceNote: sourceNote ?? this.sourceNote,
+      sourceNoteId: sourceNoteId ?? this.sourceNoteId,
     );
   }
 }
@@ -579,14 +588,14 @@ class Syarah {
   factory Syarah.fromJson(Map<String, dynamic> j) => Syarah(
         bookId: _asString(j['book_id']),
         anchorId: _asString(j['anchor_id']),
-        source: _asString(j['source']),
+        source: _asString(j['source_name_en'], _asString(j['source_name_id'], _asString(j['source_key']))),
         hadithAr: _asString(j['hadith_ar']),
         rawi: _asString(j['rawi']),
         muhaddith: _asString(j['muhaddith']),
         masdar: _asString(j['masdar']),
         grade: _asString(j['grade']),
         takhrij: _asString(j['takhrij']),
-        syarahAr: _asString(j['syarah_ar']),
+        syarahAr: _asString(j['explanation_ar'], _asString(j['syarah_ar'])),
       );
 }
 
