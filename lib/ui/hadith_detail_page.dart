@@ -40,6 +40,7 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
   String _next = '';
   bool _loading = true;
   bool _showAllGradings = false;
+  bool _translationExpanded = false;
   String _transTab = 'id';
   String? _editionKey;
 
@@ -83,7 +84,8 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
       if (!mounted) return;
       setState(() {
         _hadith = syarah != null ? h.copyWith(syarah: syarah) : h;
-        _bookTitle = widget.bookTitle ?? book?.title(state.lang) ?? widget.bookId;
+        _bookTitle =
+            widget.bookTitle ?? book?.title(state.lang) ?? widget.bookId;
         _chapterTitle = chapterTitle;
         _prev = neighbours.isNotEmpty ? neighbours.first.n : '';
         _next = neighbours.length > 1 ? neighbours[1].n : '';
@@ -102,9 +104,15 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
 
   void _open(String number) {
     if (number.isEmpty) return;
-    Navigator.of(context).pushReplacement(MaterialPageRoute(
-      builder: (_) => HadithDetailPage(bookId: widget.bookId, number: number, bookTitle: _bookTitle),
-    ));
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+        builder: (_) => HadithDetailPage(
+          bookId: widget.bookId,
+          number: number,
+          bookTitle: _bookTitle,
+        ),
+      ),
+    );
   }
 
   String _citation(Hadith h, String lang) {
@@ -126,7 +134,8 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
           children: [
             PageHeader(
               title: _bookTitle.isEmpty ? widget.bookId : _bookTitle,
-              subtitle: '${t('HADITH', 'HADIS')} #${widget.number}${_chapterTitle.isNotEmpty ? '  •  $_chapterTitle' : ''}',
+              subtitle:
+                  '${t('HADITH', 'HADIS')} #${widget.number}${_chapterTitle.isNotEmpty ? '  •  $_chapterTitle' : ''}',
               showLogo: false,
               leading: const BackButton2(),
               actions: [
@@ -141,39 +150,53 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
               child: _loading
                   ? const LoadingBlock(message: 'Loading hadith…')
                   : _error != null
-                      ? EmptyState(
-                          icon: Icons.cloud_off_outlined,
-                          title: t('Hadith not available', 'Hadis tidak tersedia', lang),
-                          message: _error == 'not-found'
-                              ? t('This number is outside the loaded index for the collection.', 'Nomor ini di luar indeks koleksi yang termuat.', lang)
-                              : '$_error',
-                          action: SecondaryButton(label: t('Retry', 'Coba lagi', lang), icon: Icons.refresh_rounded, onTap: _load),
-                        )
-                      : ListView(
-                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 120),
-                          children: [
-                            _metaRow(context, _hadith!, lang),
-                            if (_hadith!.sourceNote.isNotEmpty) ...[
-                              const SizedBox(height: 8),
-                              _sourceNote(context, _hadith!, lang),
-                            ],
-                            const SizedBox(height: 14),
-                            _matnCard(context, _hadith!, state, lang),
-                            const SizedBox(height: 18),
-                            _sanadCard(context, _hadith!, state, lang),
-                            const SizedBox(height: 18),
-                            _gradingsCard(context, _hadith!, lang),
-                            const SizedBox(height: 18),
-                            _actionsCard(context, _hadith!, lang),
-                            const SizedBox(height: 18),
-                            _neighbours(context, lang),
-                          ],
-                        ),
+                  ? EmptyState(
+                      icon: Icons.cloud_off_outlined,
+                      title: t(
+                        'Hadith not available',
+                        'Hadis tidak tersedia',
+                        lang,
+                      ),
+                      message: _error == 'not-found'
+                          ? t(
+                              'This number is outside the loaded index for the collection.',
+                              'Nomor ini di luar indeks koleksi yang termuat.',
+                              lang,
+                            )
+                          : '$_error',
+                      action: SecondaryButton(
+                        label: t('Retry', 'Coba lagi', lang),
+                        icon: Icons.refresh_rounded,
+                        onTap: _load,
+                      ),
+                    )
+                  : ListView(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 120),
+                      children: [
+                        _metaRow(context, _hadith!, lang),
+                        if (_hadith!.sourceNote.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          _sourceNote(context, _hadith!, lang),
+                        ],
+                        const SizedBox(height: 14),
+                        _matnCard(context, _hadith!, state, lang),
+                        const SizedBox(height: 18),
+                        _sanadCard(context, _hadith!, state, lang),
+                        const SizedBox(height: 18),
+                        _gradingsCard(context, _hadith!, lang),
+                        const SizedBox(height: 18),
+                        _actionsCard(context, _hadith!, lang),
+                        const SizedBox(height: 18),
+                        _neighbours(context, lang),
+                      ],
+                    ),
             ),
           ],
         ),
       ),
-      bottomNavigationBar: _hadith == null ? null : _bottomBar(context, _hadith!, state, lang),
+      bottomNavigationBar: _hadith == null
+          ? null
+          : _bottomBar(context, _hadith!, state, lang),
     );
   }
 
@@ -204,14 +227,29 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
           decoration: BoxDecoration(
-            color: p.dark ? Brand.emeraldBright.withValues(alpha: 0.14) : Brand.emerald.withValues(alpha: 0.09),
+            color: p.dark
+                ? Brand.emeraldBright.withValues(alpha: 0.14)
+                : Brand.emerald.withValues(alpha: 0.09),
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: (p.dark ? Brand.emeraldBright : Brand.emerald).withValues(alpha: 0.25)),
+            border: Border.all(
+              color: (p.dark ? Brand.emeraldBright : Brand.emerald).withValues(
+                alpha: 0.25,
+              ),
+            ),
           ),
-          child: Text('#${h.number}', style: HText.label.copyWith(color: p.emerald, fontSize: 11)),
+          child: Text(
+            '#${h.number}',
+            style: HText.label.copyWith(color: p.emerald, fontSize: 11),
+          ),
         ),
         const SizedBox(width: 8),
-        GradeBadge(label: h.displayGrade.isNotEmpty ? h.displayGrade : t('Hadith', 'Hadis', lang), tier: h.tier, small: true),
+        GradeBadge(
+          label: h.displayGrade.isNotEmpty
+              ? h.displayGrade
+              : t('Hadith', 'Hadis', lang),
+          tier: h.tier,
+          small: true,
+        ),
         if (h.status.isNotEmpty) ...[
           const SizedBox(width: 8),
           GradeBadge(label: h.status, tier: 'unknown', small: true),
@@ -223,16 +261,23 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
     );
   }
 
-  Widget _matnCard(BuildContext context, Hadith h, AppState state, String lang) {
+  Widget _matnCard(
+    BuildContext context,
+    Hadith h,
+    AppState state,
+    String lang,
+  ) {
     final p = context.p;
     final translations = <String, String>{
       if (h.textId.isNotEmpty) 'id': h.textId,
       if (h.textEn.isNotEmpty) 'en': h.textEn,
     };
     final showBoth = state.translationMode == 'both';
-    final active = translations.containsKey(_transTab) ? _transTab : (translations.isEmpty ? 'id' : translations.keys.first);
+    final active = translations.containsKey(_transTab)
+        ? _transTab
+        : (translations.isEmpty ? 'id' : translations.keys.first);
     final editions = editionOptions(h);
-    
+
     // Get all available translation languages from the full dataset
     final availableLangs = h.availableLanguages;
     final primaryLangs = <String>[];
@@ -250,15 +295,29 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
             children: [
               Icon(Icons.auto_stories_outlined, size: 14, color: p.gold),
               const SizedBox(width: 6),
-              Text(t('MATN — TEXT', 'MATN — TEKS'), style: HText.labelSm.copyWith(color: p.gold, fontSize: 9)),
+              Text(
+                t('MATN — TEXT', 'MATN — TEKS'),
+                style: HText.labelSm.copyWith(color: p.gold, fontSize: 9),
+              ),
               const Spacer(),
-              _miniIcon(context, Icons.text_decrease_rounded, () => state.setArabicSize(state.arabicSize - 2)),
+              _miniIcon(
+                context,
+                Icons.text_decrease_rounded,
+                () => state.setArabicSize(state.arabicSize - 2),
+              ),
               const SizedBox(width: 6),
-              _miniIcon(context, Icons.text_increase_rounded, () => state.setArabicSize(state.arabicSize + 2)),
+              _miniIcon(
+                context,
+                Icons.text_increase_rounded,
+                () => state.setArabicSize(state.arabicSize + 2),
+              ),
               const SizedBox(width: 6),
               _miniIcon(context, Icons.copy_all_outlined, () {
                 Clipboard.setData(ClipboardData(text: h.textAr));
-                showSnack(context, t('Arabic copied', 'Teks Arab disalin', lang));
+                showSnack(
+                  context,
+                  t('Arabic copied', 'Teks Arab disalin', lang),
+                );
               }),
             ],
           ),
@@ -267,13 +326,16 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
           const SizedBox(height: 18),
           Container(height: 1, color: p.divider),
           const SizedBox(height: 14),
-          
+
           // Language selector for all available translations
           if (primaryLangs.length > 1)
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(t('TRANSLATIONS', 'TERJEMAHAN'), style: HText.labelSm.copyWith(color: p.gold, fontSize: 9)),
+                Text(
+                  t('TRANSLATIONS', 'TERJEMAHAN'),
+                  style: HText.labelSm.copyWith(color: p.gold, fontSize: 9),
+                ),
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 6,
@@ -290,21 +352,33 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
                 const SizedBox(height: 12),
               ],
             ),
-          
+
           if (translations.isEmpty && primaryLangs.isEmpty)
-            Text(t('Translation not available for this narration.', 'Terjemahan belum tersedia untuk riwayat ini.', lang), style: HText.bodySm.copyWith(color: p.textMuted))
-          else
             Text(
-              showBoth ? translations.values.join('\n\n') : (translations[active] ?? h.primaryTranslation(_transTab) ?? ''),
-              style: HText.body.copyWith(color: p.textSecondary, height: 1.65),
+              t(
+                'Translation not available for this narration.',
+                'Terjemahan belum tersedia untuk riwayat ini.',
+                lang,
+              ),
+              style: HText.bodySm.copyWith(color: p.textMuted),
+            )
+          else
+            _translationText(
+              showBoth
+                  ? translations.values.join('\n\n')
+                  : (translations[active] ??
+                        h.primaryTranslation(_transTab) ??
+                        ''),
+              lang,
             ),
-          
+
           // Show all translations for the selected language if multiple sources
-          if (primaryLangs.contains(_transTab) && h.translationsFor(_transTab).length > 1) ...[
+          if (primaryLangs.contains(_transTab) &&
+              h.translationsFor(_transTab).length > 1) ...[
             const SizedBox(height: 14),
             _translationSourcesCard(context, h, _transTab, lang),
           ],
-          
+
           if (editions.isNotEmpty) ...[
             const SizedBox(height: 14),
             _otherEditions(context, h, lang, editions),
@@ -314,10 +388,15 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
     );
   }
 
-  Widget _translationSourcesCard(BuildContext context, Hadith h, String langCode, String uiLang) {
+  Widget _translationSourcesCard(
+    BuildContext context,
+    Hadith h,
+    String langCode,
+    String uiLang,
+  ) {
     final p = context.p;
     final sources = h.translationsFor(langCode);
-    
+
     return CardSurface(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       child: Column(
@@ -327,12 +406,20 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
             children: [
               Icon(Icons.source_outlined, size: 13, color: p.textMuted),
               const SizedBox(width: 6),
-              Text('${_langLabel(langCode)} (${sources.length} sources)', style: HText.labelSm.copyWith(color: p.textMuted, fontSize: 9)),
+              Text(
+                '${_langLabel(langCode)} (${sources.length} sources)',
+                style: HText.labelSm.copyWith(color: p.textMuted, fontSize: 9),
+              ),
             ],
           ),
           const SizedBox(height: 8),
           for (var i = 0; i < sources.length; i++) ...[
-            if (i > 0) Container(height: 1, color: p.divider, margin: const EdgeInsets.symmetric(vertical: 8)),
+            if (i > 0)
+              Container(
+                height: 1,
+                color: p.divider,
+                margin: const EdgeInsets.symmetric(vertical: 8),
+              ),
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
               child: Column(
@@ -341,19 +428,33 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
                   Row(
                     children: [
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
-                          color: p.dark ? Brand.emeraldBright.withValues(alpha: 0.14) : Brand.emerald.withValues(alpha: 0.09),
+                          color: p.dark
+                              ? Brand.emeraldBright.withValues(alpha: 0.14)
+                              : Brand.emerald.withValues(alpha: 0.09),
                           borderRadius: BorderRadius.circular(4),
                         ),
-                        child: Text(sources[i]['source']?.toUpperCase() ?? 'UNKNOWN', style: HText.labelSm.copyWith(fontSize: 8, color: p.emerald)),
+                        child: Text(
+                          sources[i]['source']?.toUpperCase() ?? 'UNKNOWN',
+                          style: HText.labelSm.copyWith(
+                            fontSize: 8,
+                            color: p.emerald,
+                          ),
+                        ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 6),
                   Text(
                     sources[i]['text'] ?? '',
-                    style: HText.bodySm.copyWith(color: p.textSecondary, height: 1.55),
+                    style: HText.bodySm.copyWith(
+                      color: p.textSecondary,
+                      height: 1.55,
+                    ),
                   ),
                 ],
               ),
@@ -361,6 +462,50 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
           ],
         ],
       ),
+    );
+  }
+
+  Widget _translationText(String text, String lang) {
+    final p = context.p;
+    const collapsedLines = 6;
+    final style = HText.body.copyWith(color: p.textSecondary, height: 1.65);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final painter = TextPainter(
+          text: TextSpan(text: text, style: style),
+          textDirection: Directionality.of(context),
+          maxLines: collapsedLines,
+        )..layout(maxWidth: constraints.maxWidth);
+        final canExpand = painter.didExceedMaxLines;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              text,
+              style: style,
+              maxLines: _translationExpanded ? null : collapsedLines,
+              overflow: _translationExpanded
+                  ? TextOverflow.clip
+                  : TextOverflow.ellipsis,
+            ),
+            if (canExpand)
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: TextButton(
+                  onPressed: () => setState(
+                    () => _translationExpanded = !_translationExpanded,
+                  ),
+                  child: Text(
+                    _translationExpanded
+                        ? (lang == 'id' ? 'Lebih sedikit' : 'Show less')
+                        : (lang == 'id' ? 'Selengkapnya' : 'Read more'),
+                    style: HText.labelSm.copyWith(color: p.emerald),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 
@@ -390,9 +535,17 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: selected ? (p.dark ? Brand.emeraldBright.withValues(alpha: 0.18) : Brand.emerald.withValues(alpha: 0.12)) : p.surfaceLow,
+          color: selected
+              ? (p.dark
+                    ? Brand.emeraldBright.withValues(alpha: 0.18)
+                    : Brand.emerald.withValues(alpha: 0.12))
+              : p.surfaceLow,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: selected ? (p.dark ? Brand.emeraldBright : Brand.emerald) : p.border),
+          border: Border.all(
+            color: selected
+                ? (p.dark ? Brand.emeraldBright : Brand.emerald)
+                : p.border,
+          ),
         ),
         child: Text(
           label,
@@ -406,7 +559,12 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
     );
   }
 
-  Widget _otherEditions(BuildContext context, Hadith h, String lang, List<EditionOption> options) {
+  Widget _otherEditions(
+    BuildContext context,
+    Hadith h,
+    String lang,
+    List<EditionOption> options,
+  ) {
     final p = context.p;
     if (options.isEmpty) return const SizedBox.shrink();
     EditionOption? selected;
@@ -423,8 +581,13 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
           children: [
             Icon(Icons.translate_rounded, size: 15, color: p.textMuted),
             const SizedBox(width: 6),
-            Text('${t('Other editions', 'Edisi lain', lang)} (${options.length})',
-                style: HText.bodySm.copyWith(color: p.textPrimary, fontWeight: FontWeight.w600)),
+            Text(
+              '${t('Other editions', 'Edisi lain', lang)} (${options.length})',
+              style: HText.bodySm.copyWith(
+                color: p.textPrimary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
             const Spacer(),
             PopupMenuButton<EditionOption>(
               tooltip: '',
@@ -434,11 +597,17 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
                 for (final option in options)
                   PopupMenuItem<EditionOption>(
                     value: option,
-                    child: Text(option.label, style: HText.bodySm.copyWith(color: p.textPrimary)),
+                    child: Text(
+                      option.label,
+                      style: HText.bodySm.copyWith(color: p.textPrimary),
+                    ),
                   ),
               ],
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 7,
+                ),
                 decoration: BoxDecoration(
                   color: p.surfaceLow,
                   borderRadius: BorderRadius.circular(8),
@@ -449,10 +618,17 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
                   children: [
                     Text(
                       selected?.label ?? t('Select', 'Pilih', lang),
-                      style: HText.labelSm.copyWith(color: p.textSecondary, fontSize: 10),
+                      style: HText.labelSm.copyWith(
+                        color: p.textSecondary,
+                        fontSize: 10,
+                      ),
                     ),
                     const SizedBox(width: 4),
-                    Icon(Icons.expand_more_rounded, size: 15, color: p.textMuted),
+                    Icon(
+                      Icons.expand_more_rounded,
+                      size: 15,
+                      color: p.textMuted,
+                    ),
                   ],
                 ),
               ),
@@ -463,7 +639,10 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
           const SizedBox(height: 12),
           Row(
             children: [
-              Text(selected.label, style: HText.labelSm.copyWith(color: p.gold, fontSize: 9)),
+              Text(
+                selected.label,
+                style: HText.labelSm.copyWith(color: p.gold, fontSize: 9),
+              ),
               const Spacer(),
               GestureDetector(
                 onTap: () => setState(() => _editionKey = null),
@@ -472,7 +651,10 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
             ],
           ),
           const SizedBox(height: 6),
-          Text(selected.text, style: HText.bodySm.copyWith(color: p.textSecondary, height: 1.55)),
+          Text(
+            selected.text,
+            style: HText.bodySm.copyWith(color: p.textSecondary, height: 1.55),
+          ),
         ],
       ],
     );
@@ -485,17 +667,30 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
       child: Container(
         width: 28,
         height: 28,
-        decoration: BoxDecoration(color: p.surfaceLow, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.border)),
+        decoration: BoxDecoration(
+          color: p.surfaceLow,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: p.border),
+        ),
         child: Icon(icon, size: 14, color: p.textSecondary),
       ),
     );
   }
 
-  Widget _sanadCard(BuildContext context, Hadith h, AppState state, String lang) {
+  Widget _sanadCard(
+    BuildContext context,
+    Hadith h,
+    AppState state,
+    String lang,
+  ) {
     final p = context.p;
     final rawis = h.rawis;
     return CardSurface(
-      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SanadPage(hadith: h, bookTitle: _bookTitle))),
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => SanadPage(hadith: h, bookTitle: _bookTitle),
+        ),
+      ),
       padding: const EdgeInsets.fromLTRB(16, 15, 16, 15),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -504,13 +699,28 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
             children: [
               Icon(Icons.account_tree_outlined, size: 14, color: p.gold),
               const SizedBox(width: 6),
-              Expanded(child: Text(t('ISNAD — CHAIN OF TRANSMISSION', 'ISNAD — RANTAI PERIWAYATAN'), style: HText.labelSm.copyWith(color: p.gold, fontSize: 9))),
+              Expanded(
+                child: Text(
+                  t(
+                    'ISNAD — CHAIN OF TRANSMISSION',
+                    'ISNAD — RANTAI PERIWAYATAN',
+                  ),
+                  style: HText.labelSm.copyWith(color: p.gold, fontSize: 9),
+                ),
+              ),
               Icon(Icons.arrow_forward_rounded, size: 14, color: p.emerald),
             ],
           ),
           const SizedBox(height: 14),
           if (rawis.isEmpty)
-            Text(t('Chain not indexed for this narration yet.', 'Sanad belum terindeks untuk riwayat ini.', lang), style: HText.bodySm.copyWith(color: p.textMuted))
+            Text(
+              t(
+                'Chain not indexed for this narration yet.',
+                'Sanad belum terindeks untuk riwayat ini.',
+                lang,
+              ),
+              style: HText.bodySm.copyWith(color: p.textMuted),
+            )
           else
             for (var i = 0; i < rawis.length.clamp(0, 4); i++)
               Padding(
@@ -521,26 +731,54 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
                       width: 24,
                       height: 24,
                       decoration: BoxDecoration(
-                        color: p.dark ? Brand.emeraldBright.withValues(alpha: 0.14) : Brand.emerald.withValues(alpha: 0.09),
+                        color: p.dark
+                            ? Brand.emeraldBright.withValues(alpha: 0.14)
+                            : Brand.emerald.withValues(alpha: 0.09),
                         shape: BoxShape.circle,
-                        border: Border.all(color: (p.dark ? Brand.emeraldBright : Brand.emerald).withValues(alpha: 0.25)),
+                        border: Border.all(
+                          color: (p.dark ? Brand.emeraldBright : Brand.emerald)
+                              .withValues(alpha: 0.25),
+                        ),
                       ),
                       alignment: Alignment.center,
-                      child: Text('${i + 1}', style: HText.labelSm.copyWith(fontSize: 9, color: p.emerald)),
+                      child: Text(
+                        '${i + 1}',
+                        style: HText.labelSm.copyWith(
+                          fontSize: 9,
+                          color: p.emerald,
+                        ),
+                      ),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: Text(rawis[i].name, style: HText.bodySm.copyWith(color: p.textPrimary, fontSize: 12.5), maxLines: 1, overflow: TextOverflow.ellipsis),
+                      child: Text(
+                        rawis[i].name,
+                        style: HText.bodySm.copyWith(
+                          color: p.textPrimary,
+                          fontSize: 12.5,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                     if (i == rawis.length - 1)
-                      Text(t('Compiler', 'Mukharrij', lang), style: HText.labelSm.copyWith(color: p.gold, fontSize: 9)),
+                      Text(
+                        t('Compiler', 'Mukharrij', lang),
+                        style: HText.labelSm.copyWith(
+                          color: p.gold,
+                          fontSize: 9,
+                        ),
+                      ),
                   ],
                 ),
               ),
           if (rawis.length > 4)
             Padding(
               padding: const EdgeInsets.only(top: 2),
-              child: Text('+ ${rawis.length - 4} ${t('more narrators in the full chain', 'perawi lagi di sanad lengkap', lang)}', style: HText.labelSm.copyWith(color: p.textMuted, fontSize: 10)),
+              child: Text(
+                '+ ${rawis.length - 4} ${t('more narrators in the full chain', 'perawi lagi di sanad lengkap', lang)}',
+                style: HText.labelSm.copyWith(color: p.textMuted, fontSize: 10),
+              ),
             ),
           const SizedBox(height: 6),
           Container(height: 1, color: p.divider),
@@ -550,7 +788,10 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
               Expanded(
                 child: Row(
                   children: [
-                    MetaLine(text: '${rawis.length} ${t('TRANSMITTERS', 'PERAWI')}', color: p.textMuted),
+                    MetaLine(
+                      text: '${rawis.length} ${t('TRANSMITTERS', 'PERAWI')}',
+                      color: p.textMuted,
+                    ),
                     if (h.status.isNotEmpty) ...[
                       const SizedBox(width: 10),
                       MetaLine(text: h.status.toUpperCase(), color: p.emerald),
@@ -558,7 +799,10 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
                   ],
                 ),
               ),
-              Text(t('Full sanad', 'Sanad lengkap', lang), style: HText.labelSm.copyWith(color: p.emerald, fontSize: 10)),
+              Text(
+                t('Full sanad', 'Sanad lengkap', lang),
+                style: HText.labelSm.copyWith(color: p.emerald, fontSize: 10),
+              ),
             ],
           ),
         ],
@@ -580,7 +824,10 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
             children: [
               Icon(Icons.verified_outlined, size: 14, color: p.gold),
               const SizedBox(width: 6),
-              Text(t('GRADING — TAKHRIJ', 'PENILAIAN — TAKHRIJ'), style: HText.labelSm.copyWith(color: p.gold, fontSize: 9)),
+              Text(
+                t('GRADING — TAKHRIJ', 'PENILAIAN — TAKHRIJ'),
+                style: HText.labelSm.copyWith(color: p.gold, fontSize: 9),
+              ),
             ],
           ),
           const SizedBox(height: 12),
@@ -593,13 +840,25 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
                   GradeBadge(label: h.displayGrade, tier: h.tier),
                   if (h.status.isNotEmpty) ...[
                     const SizedBox(width: 8),
-                    Flexible(child: Text(h.status, style: HText.bodySm.copyWith(color: p.textMuted))),
+                    Flexible(
+                      child: Text(
+                        h.status,
+                        style: HText.bodySm.copyWith(color: p.textMuted),
+                      ),
+                    ),
                   ],
                 ],
               ),
             ),
           if (shown.isEmpty)
-            Text(t('No scholarly grading attached.', 'Belum ada penilaian ulama.', lang), style: HText.bodySm.copyWith(color: p.textMuted))
+            Text(
+              t(
+                'No scholarly grading attached.',
+                'Belum ada penilaian ulama.',
+                lang,
+              ),
+              style: HText.bodySm.copyWith(color: p.textMuted),
+            )
           else
             for (final g in shown)
               Padding(
@@ -611,14 +870,33 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(g.sourceLabel.isNotEmpty ? g.sourceLabel : g.source, style: HText.bodySm.copyWith(color: p.textPrimary, fontWeight: FontWeight.w600, fontSize: 12.5)),
+                          Text(
+                            g.sourceLabel.isNotEmpty ? g.sourceLabel : g.source,
+                            style: HText.bodySm.copyWith(
+                              color: p.textPrimary,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 12.5,
+                            ),
+                          ),
                           if (g.by.isNotEmpty)
-                            Text(g.by, style: HText.labelSm.copyWith(color: p.textMuted, fontSize: 10)),
+                            Text(
+                              g.by,
+                              style: HText.labelSm.copyWith(
+                                color: p.textMuted,
+                                fontSize: 10,
+                              ),
+                            ),
                         ],
                       ),
                     ),
                     const SizedBox(width: 10),
-                    Flexible(child: GradeBadge(label: g.grade, tier: _tier(g.grade), small: true)),
+                    Flexible(
+                      child: GradeBadge(
+                        label: g.grade,
+                        tier: _tier(g.grade),
+                        small: true,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -628,8 +906,13 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
               child: Padding(
                 padding: const EdgeInsets.only(top: 2),
                 child: Text(
-                  _showAllGradings ? t('Show less', 'Tampilkan lebih sedikit', lang) : '${t('Show all', 'Tampilkan semua', lang)} (${gradings.length})',
-                  style: HText.labelSm.copyWith(color: p.emerald, fontSize: 10.5),
+                  _showAllGradings
+                      ? t('Show less', 'Tampilkan lebih sedikit', lang)
+                      : '${t('Show all', 'Tampilkan semua', lang)} (${gradings.length})',
+                  style: HText.labelSm.copyWith(
+                    color: p.emerald,
+                    fontSize: 10.5,
+                  ),
                 ),
               ),
             ),
@@ -640,9 +923,11 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
 
   String _tier(String grade) {
     final g = grade.toLowerCase();
-    if (g.contains('sahih') || g.contains('shahih') || g.contains('صحيح')) return 'sahih';
+    if (g.contains('sahih') || g.contains('shahih') || g.contains('صحيح'))
+      return 'sahih';
     if (g.contains('hasan') || g.contains('حسن')) return 'hasan';
-    if (g.contains('daif') || g.contains('dhaif') || g.contains('ضعيف')) return 'daif';
+    if (g.contains('daif') || g.contains('dhaif') || g.contains('ضعيف'))
+      return 'daif';
     return 'unknown';
   }
 
@@ -655,16 +940,34 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
         Expanded(
           child: _actionTile(
             context,
-            icon: saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
-            label: saved ? t('Saved', 'Tersimpan', lang) : t('Save', 'Simpan', lang),
+            icon: saved
+                ? Icons.bookmark_rounded
+                : Icons.bookmark_border_rounded,
+            label: saved
+                ? t('Saved', 'Tersimpan', lang)
+                : t('Save', 'Simpan', lang),
             active: saved,
             onTap: () => _saveSheet(context, h, lang),
           ),
         ),
         const SizedBox(width: 9),
-        Expanded(child: _actionTile(context, icon: Icons.copy_all_outlined, label: t('Copy', 'Salin', lang), onTap: () => _copy(h, lang))),
+        Expanded(
+          child: _actionTile(
+            context,
+            icon: Icons.copy_all_outlined,
+            label: t('Copy', 'Salin', lang),
+            onTap: () => _copy(h, lang),
+          ),
+        ),
         const SizedBox(width: 9),
-        Expanded(child: _actionTile(context, icon: Icons.share_outlined, label: t('Share', 'Bagikan', lang), onTap: () => _share(h, lang))),
+        Expanded(
+          child: _actionTile(
+            context,
+            icon: Icons.share_outlined,
+            label: t('Share', 'Bagikan', lang),
+            onTap: () => _share(h, lang),
+          ),
+        ),
         const SizedBox(width: 9),
         if (hasSyarah)
           Expanded(
@@ -672,7 +975,16 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
               context,
               icon: Icons.menu_book_outlined,
               label: t('Syarah', 'Syarah', lang),
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SyarahPage(bookId: h.bookId, number: h.number, bookTitle: _bookTitle, syarah: h.syarah))),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => SyarahPage(
+                    bookId: h.bookId,
+                    number: h.number,
+                    bookTitle: _bookTitle,
+                    syarah: h.syarah,
+                  ),
+                ),
+              ),
             ),
           ),
         const SizedBox(width: 9),
@@ -681,29 +993,55 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
             context,
             icon: Icons.format_quote_rounded,
             label: t('Cite', 'Kutip', lang),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ExportPage(hadith: h, bookTitle: _bookTitle))),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => ExportPage(hadith: h, bookTitle: _bookTitle),
+              ),
+            ),
           ),
         ),
       ],
     );
   }
 
-  Widget _actionTile(BuildContext context, {required IconData icon, required String label, required VoidCallback onTap, bool active = false}) {
+  Widget _actionTile(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+    bool active = false,
+  }) {
     final p = context.p;
     return GestureDetector(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 12),
         decoration: BoxDecoration(
-          color: active ? (p.dark ? Brand.emeraldBright.withValues(alpha: 0.14) : Brand.emerald.withValues(alpha: 0.08)) : p.card,
+          color: active
+              ? (p.dark
+                    ? Brand.emeraldBright.withValues(alpha: 0.14)
+                    : Brand.emerald.withValues(alpha: 0.08))
+              : p.card,
           borderRadius: BorderRadius.circular(13),
-          border: Border.all(color: active ? (p.dark ? Brand.emeraldBright : Brand.emerald).withValues(alpha: 0.35) : p.border),
+          border: Border.all(
+            color: active
+                ? (p.dark ? Brand.emeraldBright : Brand.emerald).withValues(
+                    alpha: 0.35,
+                  )
+                : p.border,
+          ),
         ),
         child: Column(
           children: [
             Icon(icon, size: 18, color: active ? p.emerald : p.textSecondary),
             const SizedBox(height: 5),
-            Text(label, style: HText.labelSm.copyWith(fontSize: 9.5, color: active ? p.emerald : p.textSecondary)),
+            Text(
+              label,
+              style: HText.labelSm.copyWith(
+                fontSize: 9.5,
+                color: active ? p.emerald : p.textSecondary,
+              ),
+            ),
           ],
         ),
       ),
@@ -716,40 +1054,75 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
       children: [
         Expanded(
           child: _prev.isNotEmpty
-              ? SecondaryButton(label: '#$_prev', icon: Icons.arrow_back_rounded, onTap: () => _open(_prev), expand: true)
+              ? SecondaryButton(
+                  label: '#$_prev',
+                  icon: Icons.arrow_back_rounded,
+                  onTap: () => _open(_prev),
+                  expand: true,
+                )
               : const SizedBox.shrink(),
         ),
         const SizedBox(width: 10),
         Expanded(
           child: _next.isNotEmpty
-              ? SecondaryButton(label: '#$_next', icon: Icons.arrow_forward_rounded, onTap: () => _open(_next), expand: true)
+              ? SecondaryButton(
+                  label: '#$_next',
+                  icon: Icons.arrow_forward_rounded,
+                  onTap: () => _open(_next),
+                  expand: true,
+                )
               : const SizedBox.shrink(),
         ),
       ],
     );
   }
 
-  Widget _bottomBar(BuildContext context, Hadith h, AppState state, String lang) {
+  Widget _bottomBar(
+    BuildContext context,
+    Hadith h,
+    AppState state,
+    String lang,
+  ) {
     final p = context.p;
     return Container(
-      decoration: BoxDecoration(color: p.card, border: Border(top: BorderSide(color: p.border))),
-      padding: EdgeInsets.fromLTRB(16, 10, 16, 10 + MediaQuery.of(context).padding.bottom),
+      decoration: BoxDecoration(
+        color: p.card,
+        border: Border(top: BorderSide(color: p.border)),
+      ),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        10,
+        16,
+        10 + MediaQuery.of(context).padding.bottom,
+      ),
       child: Row(
         children: [
           GestureDetector(
             onTap: () => _saveSheet(context, h, lang),
             child: Row(
               children: [
-                Icon(state.isBookmarked(h.bookId, h.number) ? Icons.bookmark_rounded : Icons.bookmark_border_rounded, size: 19, color: p.emerald),
+                Icon(
+                  state.isBookmarked(h.bookId, h.number)
+                      ? Icons.bookmark_rounded
+                      : Icons.bookmark_border_rounded,
+                  size: 19,
+                  color: p.emerald,
+                ),
                 const SizedBox(width: 6),
-                Text(t('Save', 'Simpan', lang), style: HText.labelSm.copyWith(color: p.emerald, fontSize: 11)),
+                Text(
+                  t('Save', 'Simpan', lang),
+                  style: HText.labelSm.copyWith(color: p.emerald, fontSize: 11),
+                ),
               ],
             ),
           ),
           const Spacer(),
           _navChip(context, Icons.chevron_left_rounded, _prev),
           const SizedBox(width: 8),
-          Text('#${h.number}', style: HText.labelSm.copyWith(color: p.textMuted, fontSize: 11)),
+          Text(
+            '#${h.number}',
+            style: HText.labelSm.copyWith(color: p.textMuted, fontSize: 11),
+          ),
           const SizedBox(width: 8),
           _navChip(context, Icons.chevron_right_rounded, _next),
         ],
@@ -764,8 +1137,16 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
       child: Container(
         width: 34,
         height: 34,
-        decoration: BoxDecoration(color: p.surfaceLow, borderRadius: BorderRadius.circular(10), border: Border.all(color: p.border)),
-        child: Icon(icon, size: 18, color: number.isEmpty ? p.outline : p.textPrimary),
+        decoration: BoxDecoration(
+          color: p.surfaceLow,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: p.border),
+        ),
+        child: Icon(
+          icon,
+          size: 18,
+          color: number.isEmpty ? p.outline : p.textPrimary,
+        ),
       ),
     );
   }
@@ -776,7 +1157,8 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
   }
 
   void _share(Hadith h, String lang) {
-    final text = '${_citation(h, lang)}\n\n${h.rawis.isNotEmpty ? '${t('Chain', 'Sanad', lang)}: ${h.rawis.map((r) => r.name).join(' → ')}\n' : ''}https://hadeeth.id/hadith.html?book=${h.bookId}&id=${h.number}';
+    final text =
+        '${_citation(h, lang)}\n\n${h.rawis.isNotEmpty ? '${t('Chain', 'Sanad', lang)}: ${h.rawis.map((r) => r.name).join(' → ')}\n' : ''}https://hadeeth.id/hadith.html?book=${h.bookId}&id=${h.number}';
     Share.share(text, subject: '${_bookTitle} #${h.number}');
   }
 
@@ -785,13 +1167,19 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
     final p = context.p;
     if (state.isBookmarked(h.bookId, h.number)) {
       await state.removeBookmark(h.key);
-      if (mounted) showSnack(context, t('Removed from saved', 'Dihapus dari simpanan', lang));
+      if (mounted)
+        showSnack(
+          context,
+          t('Removed from saved', 'Dihapus dari simpanan', lang),
+        );
       return;
     }
     final chosen = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: p.card,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
       builder: (ctx) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
@@ -799,7 +1187,10 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(t('Save to collection', 'Simpan ke koleksi', lang), style: HText.h3.copyWith(color: p.textPrimary, fontSize: 16)),
+              Text(
+                t('Save to collection', 'Simpan ke koleksi', lang),
+                style: HText.h3.copyWith(color: p.textPrimary, fontSize: 16),
+              ),
               const SizedBox(height: 14),
               for (final c in state.collections)
                 Padding(
@@ -808,13 +1199,23 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
                     onTap: () => Navigator.pop(ctx, c),
                     child: Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                      decoration: BoxDecoration(color: p.surfaceLow, borderRadius: BorderRadius.circular(12), border: Border.all(color: p.border)),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        color: p.surfaceLow,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: p.border),
+                      ),
                       child: Row(
                         children: [
                           Icon(Icons.folder_outlined, size: 16, color: p.gold),
                           const SizedBox(width: 10),
-                          Text(c, style: HText.bodySm.copyWith(color: p.textPrimary)),
+                          Text(
+                            c,
+                            style: HText.bodySm.copyWith(color: p.textPrimary),
+                          ),
                         ],
                       ),
                     ),
@@ -835,6 +1236,7 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
       grade: h.grade,
       collection: chosen,
     );
-    if (mounted) showSnack(context, '${t('Saved to', 'Disimpan ke', lang)} $chosen');
+    if (mounted)
+      showSnack(context, '${t('Saved to', 'Disimpan ke', lang)} $chosen');
   }
 }

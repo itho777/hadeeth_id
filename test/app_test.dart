@@ -108,14 +108,115 @@ http.Client fixtureClient({bool hotdPin = true}) {
   });
 }
 
-class _LinkedSourceRepositoryFixture extends HadeethRepository {
-  _LinkedSourceRepositoryFixture()
-      : super(remote: R2Client(client: http.Client()), local: LocalStore.at(Directory.systemTemp.createTempSync('linked_source_')));
+class _NawawiLinkedRepositoryFixture extends HadeethRepository {
+  _NawawiLinkedRepositoryFixture()
+    : super(
+        remote: R2Client(client: http.Client()),
+        local: LocalStore.at(
+          Directory.systemTemp.createTempSync('nawawi_linked_'),
+        ),
+      );
+
+  @override
+  Future<List<IndexEntry>> index(String bookId, {bool refresh = false}) async {
+    if (bookId == 'nawawi') {
+      final raw =
+          jsonDecode(
+                File('test/fixtures/nawawi_index9.ndjson').readAsStringSync(),
+              )
+              as Map<String, dynamic>;
+      return [IndexEntry.fromJson(raw)];
+    }
+    if (bookId == 'bukhari') {
+      final raw =
+          jsonDecode(
+                File(
+                  'test/fixtures/bukhari_index6926.ndjson',
+                ).readAsStringSync(),
+              )
+              as Map<String, dynamic>;
+      return [IndexEntry.fromJson(raw)];
+    }
+    return const [];
+  }
+
+  @override
+  Future<Hadith?> getHadith(String bookId, String number) async {
+    if (bookId == 'nawawi' && number == '9') {
+      return Hadith.fromJson(
+        jsonDecode(File('test/fixtures/nawawi_row9.ndjson').readAsStringSync())
+            as Map<String, dynamic>,
+        bookIdFallback: bookId,
+      );
+    }
+    if (bookId == 'bukhari' && number == '6926') {
+      return Hadith.fromJson(
+        jsonDecode(
+              File('test/fixtures/bukhari_row6926.ndjson').readAsStringSync(),
+            )
+            as Map<String, dynamic>,
+        bookIdFallback: bookId,
+      );
+    }
+    return null;
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> _crossLinks(String bookId) async =>
+      bookId == 'nawawi'
+      ? const [
+          {
+            'number': '9',
+            'refs': ['bukhari:7480', 'muslim:6723'],
+          },
+        ]
+      : const [];
+
+  @override
+  Future<String?> _read(String path, {int? start, int? end}) async {
+    if (path == 'api/nawawi.ndjson')
+      return File('test/fixtures/nawawi_row9.ndjson').readAsStringSync();
+    if (path == 'api/bukhari.ndjson')
+      return File('test/fixtures/bukhari_row6926.ndjson').readAsStringSync();
+    if (path.startsWith('test/fixtures/')) return File(path).readAsStringSync();
+    if (path == 'editions/eng-bukhari.ndjson')
+      return File('test/fixtures/eng_6926.ndjson').readAsStringSync();
+    if (path == 'editions/fra-bukhari.ndjson')
+      return File('test/fixtures/fra_6926.ndjson').readAsStringSync();
+    if (path == 'editions/tur-bukhari.ndjson')
+      return File('test/fixtures/tur_6926.ndjson').readAsStringSync();
+    return null;
+  }
+
+  @override
+  Future<List<Hadith>> _fetchEntries(
+    String bookId,
+    List<IndexEntry> entries,
+  ) async {
+    final file = bookId == 'nawawi'
+        ? 'nawawi_row9.ndjson'
+        : 'bukhari_row6926.ndjson';
+    return File('test/fixtures/$file')
+        .readAsLinesSync()
+        .where((line) => line.isNotEmpty)
+        .map(
+          (line) => Hadith.fromJson(
+            jsonDecode(line) as Map<String, dynamic>,
+            bookIdFallback: bookId,
+          ),
+        )
+        .toList();
+  }
 }
 
 class _UnlinkedSourceRepositoryFixture extends HadeethRepository {
   _UnlinkedSourceRepositoryFixture()
-      : super(remote: R2Client(client: http.Client()), local: LocalStore.at(Directory.systemTemp.createTempSync('unlinked_source_')));
+    : super(
+        remote: R2Client(client: http.Client()),
+        local: LocalStore.at(
+          Directory.systemTemp.createTempSync('unlinked_source_'),
+        ),
+      );
 }
 
 HadeethRepository fixtureRepo({bool hotdPin = true}) => HadeethRepository(
@@ -301,27 +402,132 @@ void main() {
     expect(find.textContaining('Bukhari').evaluate().isNotEmpty, isTrue);
   });
 
-  test('confirmed linked source hydration fills only missing fields and cites source', () async {
-    final repo = _LinkedSourceRepositoryFixture();
-    final native = Hadith.fromJson({'book':'nawawi','id':'4','hadith_number':'4','text_ar':'native matn','text_en':'','text_id':'','rawis':[],'grade':'','grade_id':'','gradings':[],'translations':{}});
-    final linked = Hadith.fromJson({'book':'bukhari','id':'51','hadith_number':'51','text_ar':'linked matn','text_en':'English from confirmed source','text_id':'','rawis':[{'name':'Narrator A','id':'lidwa_1'},{'name':'Narrator B','id':'lidwa_2'}],'grade':'Shahih','grade_id':'Shahih','gradings':[{'src':'lidwa','src_label':'Lidwa / Irsyad','by':'Lidwa','grade':'Shahih'}],'translations':{'fra':[{'source':'lidwa','text':'French linked text'}]}});
-    final hydrated = await repo.completeFromLinkedSourcesForTest(native, linked);
-    expect(hydrated.textEn, 'English from confirmed source');
-    expect(hydrated.rawis, hasLength(2));
-    expect(hydrated.grade, 'Shahih');
-    expect(hydrated.gradings.single.sourceLabel, 'Lidwa / Irsyad');
-    expect(hydrated.sourceNote, contains('Sahih al-Bukhari #51'));
-    expect(hydrated.sourceNoteId, contains('Sahih al-Bukhari #51'));
-  });
+  test(
+    'confirmed linked source hydration fills only missing fields and cites source',
+    () async {
+      final repo = _UnlinkedSourceRepositoryFixture();
+      final native = Hadith.fromJson({
+        'book': 'nawawi',
+        'id': '4',
+        'hadith_number': '4',
+        'text_ar': 'native matn',
+        'text_en': '',
+        'text_id': '',
+        'rawis': [],
+        'grade': '',
+        'grade_id': '',
+        'gradings': [],
+        'translations': {},
+      });
+      final linked = Hadith.fromJson({
+        'book': 'bukhari',
+        'id': '51',
+        'hadith_number': '51',
+        'text_ar': 'linked matn',
+        'text_en': 'English from confirmed source',
+        'text_id': '',
+        'rawis': [
+          {'name': 'Narrator A', 'id': 'lidwa_1'},
+          {'name': 'Narrator B', 'id': 'lidwa_2'},
+        ],
+        'grade': 'Shahih',
+        'grade_id': 'Shahih',
+        'gradings': [
+          {
+            'src': 'lidwa',
+            'src_label': 'Lidwa / Irsyad',
+            'by': 'Lidwa',
+            'grade': 'Shahih',
+          },
+        ],
+        'translations': {
+          'fra': [
+            {'source': 'lidwa', 'text': 'French linked text'},
+          ],
+        },
+      });
+      final hydrated = await repo.completeFromLinkedSourcesForTest(
+        native,
+        linked,
+      );
+      expect(hydrated.textEn, 'English from confirmed source');
+      expect(hydrated.rawis, hasLength(2));
+      expect(hydrated.grade, 'Shahih');
+      expect(hydrated.gradings.single.sourceLabel, 'Lidwa / Irsyad');
+      expect(hydrated.sourceNote, contains('Sahih al-Bukhari #51'));
+      expect(hydrated.sourceNoteId, contains('Sahih al-Bukhari #51'));
+    },
+  );
+
+  test(
+    'nawawi 9 hydrates sanad, translations, and editions from verified Lidwa-linked collection rows',
+    () async {
+      final repo = _NawawiLinkedRepositoryFixture();
+      final native = await repo.getHadith('nawawi', '9');
+      expect(native, isNotNull);
+      final linked = await repo.getHadith('bukhari', '6926');
+      expect(linked, isNotNull);
+      final hydrated = await repo.hydrateFromLinkedRowsForTest(native!, [
+        linked!,
+      ]);
+      // debug-linked-translation
+      print('linked test languages ${hydrated.otherTexts.keys.toList()}');
+      print(
+        'fra raw ${await repo.debugReadForTest('editions/fra-bukhari.ndjson')}',
+      );
+      expect(hydrated.rawis, hasLength(5));
+      expect(hydrated.grade, 'Shahih');
+      expect(hydrated.textEn, contains('On the authority of Abu Hurayrah'));
+      expect(hydrated.textId, contains('Dari Abu Hurairah'));
+      expect(hydrated.availableLanguages, contains('fra'));
+      expect(hydrated.otherTexts['fra']!.single['text'], contains('Rapporté'));
+      expect(hydrated.sourceNote, contains('Sahih al-Bukhari #6926'));
+    },
+  );
 
   test('no cross-link means native row remains untouched', () async {
     final repo = _UnlinkedSourceRepositoryFixture();
-    final native = Hadith.fromJson({'book':'nawawi','id':'12','hadith_number':'12','text_ar':'native matn','text_en':'Native English','text_id':'','rawis':[],'grade':'','grade_id':'','gradings':[],'translations':{}});
-    final hydrated = await repo.completeFromLinkedSourcesForTest(native, native);
+    final native = Hadith.fromJson({
+      'book': 'nawawi',
+      'id': '12',
+      'hadith_number': '12',
+      'text_ar': 'native matn',
+      'text_en': 'Native English',
+      'text_id': '',
+      'rawis': [],
+      'grade': '',
+      'grade_id': '',
+      'gradings': [],
+      'translations': {},
+    });
+    final hydrated = await repo.completeFromLinkedSourcesForTest(
+      native,
+      native,
+    );
     expect(hydrated.textEn, 'Native English');
     expect(hydrated.rawis, isEmpty);
     expect(hydrated.sourceNote, isEmpty);
   });
+
+  testWidgets(
+    'long translation collapses with a More button and expands on tap',
+    (tester) async {
+      await tester.pumpWidget(
+        harness(
+          fixtureRepo(),
+          const HadithDetailPage(bookId: 'bukhari', number: '1'),
+        ),
+      );
+      await settle(tester, rounds: 12);
+      expect(find.text('Read more'), findsOneWidget);
+      await tester.ensureVisible(find.text('Read more'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Read more'));
+      await tester.pumpAndSettle();
+      expect(find.text('Show less'), findsOneWidget);
+      expect(find.byType(Text).evaluate().length, greaterThan(0));
+    },
+  );
 
   testWidgets('hadith detail renders the Arabic matn from the CDN row', (
     tester,
@@ -387,7 +593,9 @@ void main() {
     expect(find.text('More'), findsWidgets);
   });
 
-  testWidgets('settings opens the offline library from the data section', (tester) async {
+  testWidgets('settings opens the offline library from the data section', (
+    tester,
+  ) async {
     await tester.pumpWidget(harness(fixtureRepo(), const SettingsPage()));
     await settle(tester, rounds: 6);
     await tester.drag(find.byType(ListView).first, const Offset(0, -600));
@@ -500,9 +708,8 @@ void main() {
     final riba = seeds['en|Which hadith warns about riba?']!;
     expect(riba, contains('Sahih Muslim 2995'));
     expect(riba, contains('Shahih'));
-    final isnad = seeds[
-          'en|Can you walk me through the isnad of the hadith about intentions?'
-        ]!;
+    final isnad =
+        seeds['en|Can you walk me through the isnad of the hadith about intentions?']!;
     expect(isnad, contains('mutashil'));
     expect(isnad, contains('Umar bin al-Khattab'));
   });
@@ -568,7 +775,12 @@ void main() {
       'grade': 'Isnad Dha',
       'grade_id': 'Isnad Dha',
       'gradings': [
-        {'src': 'lidwa', 'src_label': 'Lidwa / Irsyad', 'by': 'Lidwa / Irsyad', 'grade': 'Isnad Dha'},
+        {
+          'src': 'lidwa',
+          'src_label': 'Lidwa / Irsyad',
+          'by': 'Lidwa / Irsyad',
+          'grade': 'Isnad Dha',
+        },
       ],
     });
     expect(h.displayGrade, 'Isnad Dha\'if');
