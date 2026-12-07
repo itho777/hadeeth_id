@@ -1179,6 +1179,19 @@ const HadeethAPI = {
     return out;
   },
 
+  /** Fetch v5 exact Arabic matan clusters for one book from R2. */
+  async getMatanMap(bookId) {
+    if (!this.matanMapCache) this.matanMapCache = {};
+    if (Object.prototype.hasOwnProperty.call(this.matanMapCache, bookId)) return this.matanMapCache[bookId];
+    const res = await this._get(`links/matan_v5/${encodeURIComponent(bookId)}.ndjson`, {}, 20000);
+    if (!res) return null;
+    const rows = parseNdjson(await res.text());
+    const map = {};
+    for (const row of rows) if (row && row.n !== undefined) map[String(row.n)] = row.m || [];
+    this.matanMapCache[bookId] = map;
+    return map;
+  },
+
   /** Fetch a link map for one book from links/<book>.ndjson on R2. */
   async getLinks(bookId) {
     if (!this.linksCache) this.linksCache = {};
