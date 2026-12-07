@@ -161,19 +161,9 @@ class _NawawiLinkedRepositoryFixture extends HadeethRepository {
     return null;
   }
 
-  @override
-  Future<List<Map<String, dynamic>>> _crossLinks(String bookId) async =>
-      bookId == 'nawawi'
-      ? const [
-          {
-            'number': '9',
-            'refs': ['bukhari:7480', 'muslim:6723'],
-          },
-        ]
-      : const [];
-
-  @override
-  Future<String?> _read(String path, {int? start, int? end}) async {
+  /// Fixture path map. Public so it can be handed to the repository seam:
+  /// Dart privacy prevents a test library from overriding the private `_read`.
+  static Future<String?> fixtureRead(String path) async {
     if (path == 'api/nawawi.ndjson')
       return File('test/fixtures/nawawi_row9.ndjson').readAsStringSync();
     if (path == 'api/bukhari.ndjson')
@@ -188,25 +178,6 @@ class _NawawiLinkedRepositoryFixture extends HadeethRepository {
     return null;
   }
 
-  @override
-  Future<List<Hadith>> _fetchEntries(
-    String bookId,
-    List<IndexEntry> entries,
-  ) async {
-    final file = bookId == 'nawawi'
-        ? 'nawawi_row9.ndjson'
-        : 'bukhari_row6926.ndjson';
-    return File('test/fixtures/$file')
-        .readAsLinesSync()
-        .where((line) => line.isNotEmpty)
-        .map(
-          (line) => Hadith.fromJson(
-            jsonDecode(line) as Map<String, dynamic>,
-            bookIdFallback: bookId,
-          ),
-        )
-        .toList();
-  }
 }
 
 class _UnlinkedSourceRepositoryFixture extends HadeethRepository {
@@ -467,13 +438,10 @@ void main() {
       expect(native, isNotNull);
       final linked = await repo.getHadith('bukhari', '6926');
       expect(linked, isNotNull);
-      final hydrated = await repo.hydrateFromLinkedRowsForTest(native!, [
-        linked!,
-      ]);
-      // debug-linked-translation
-      print('linked test languages ${hydrated.otherTexts.keys.toList()}');
-      print(
-        'fra raw ${await repo.debugReadForTest('editions/fra-bukhari.ndjson')}',
+      final hydrated = await repo.hydrateFromLinkedRowsForTest(
+        native!,
+        [linked!],
+        read: _NawawiLinkedRepositoryFixture.fixtureRead,
       );
       expect(hydrated.rawis, hasLength(5));
       expect(hydrated.grade, 'Shahih');

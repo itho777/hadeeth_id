@@ -136,32 +136,154 @@ class HadeethRepository {
     return links;
   }
 
-  /// Hydrate only missing fields from the first confirmed cross-reference.
-  /// Cross-link refs are source-book native numbers (e.g. Muslim #4781); never
-  /// reinterpret them as the destination book's numbering. Probable matches are
-  /// deliberately excluded because the matched API endpoint already provides
-  /// curated/confirmed mapping records for the stronger route.
-  Future<Hadith> _completeFromLinkedSources(Hadith native) async =>
-      _mergeLinkedCandidates(native, await _crossLinkedCandidates(native));
-
-  Future<List<Hadith>> _crossLinkedCandidates(Hadith native) async {
+  /// Complete missing fields from the Arabic matan map, then curated refs.
+  ///
+  /// Primary source is Muse matan-map-v5 (exact tier), published as
+  /// `links/matan_map_v5_exact.ndjson`: one row per book, `v` = list of
+  /// {n, cluster, members[]} where every member carries its OWN book and native
+  /// hadith number as produced by the text-based matcher. A candidate is fetched
+  /// by that member's book+number and accepted only when the row really belongs
+  /// to it, so a shared number can never select a different narration.
+  Future<Hadith> _completeFromLinkedSources(Hadith native) async {
     final wantsLinkedData = native.rawis.isEmpty ||
         native.grade.isEmpty ||
         native.gradings.isEmpty ||
-        native.textEn.isEmpty ||
-        native.textId.isEmpty ||
+        native.textEn.length < 40 ||
+        native.textId.length < 40 ||
         native.availableLanguages.length < 3;
-    if (!wantsLinkedData) return const [];
+    if (!wantsLinkedData) return native;
 
+    final alternatives = await _matanMembersFor(native.bookId, native.number);
+    final linkedRows = <Hadith>[];
+    for (final member in alternatives) {
+      final book = '${member["book"] ?? ""}';
+      final number = '${member["n"] ?? ""}';
+      if (book.isEmpty || number.isEmpty) continue;
+      if (book == native.bookId && number == native.number) continue;
+      // fawaz_* datasets are the same collection in another edition: useful for
+      // an edition lookup, never a metadata source for this row.
+      if (book.startsWith("fawaz_")) continue;
+      final row = await getHadith(book, number);
+      if (row == null || row.bookId != book || row.number != number) continue;
+      linkedRows.add(row);
+    }
+
+    var merged = _mergeLinkedCandidates(native, linkedRows);
+    if (linkedRows.isEmpty) {
+      merged = _mergeLinkedCandidates(native, await _crossLinkedCandidates(native));
+    }
+
+    // Language editions are indexed per book+number, so every source is read
+    // from its own collection file, never from the native number.
+    final languageTexts = <String, List<Map<String, String>>>{
+      for (final entry in merged.otherTexts.entries)
+        entry.key: List<Map<String, String>>.from(entry.value),
+    };
+    const codes = {
+      "eng": "en",
+      "fra": "fra",
+      "tur": "tur",
+      "ben": "ben",
+      "urd": "urd",
+      "rus": "rus",
+      "tam": "tam",
+    };
+    for (final row in linkedRows) {
+      for (final language in codes.keys) {
+        final text = await _editionText(language, row.bookId, row.number);
+        if (text.isEmpty) continue;
+        final code = codes[language]!;
+        final list = languageTexts[code] ?? const <Map<String, String>>[];
+        if (!list.any((e) => e["text"] == text)) {
+          languageTexts[code] = [
+            ...list,
+            {"source": language, "text": text},
+          ];
+        }
+      }
+    }
+    final loadedEditions = languageTexts.keys.length > merged.availableLanguages.length;
+    if (loadedEditions) merged = merged.copyWith(otherTexts: languageTexts);
+
+    if (merged == native) return native;
+    final note = loadedEditions
+        ? "Missing fields and additional language editions were filled from cross-book members of the same Arabic matan cluster (matan-map-v5)."
+        : "Missing fields were filled from cross-book members of the same Arabic matan cluster (matan-map-v5).";
+    final noteId = loadedEditions
+        ? "Data yang kosong dan edisi bahasa tambahan dilengkapi dari anggota lintas-kitab dalam klaster matan Arab yang sama (matan-map-v5)."
+        : "Data yang kosong dilengkapi dari anggota lintas-kitab dalam klaster matan Arab yang sama (matan-map-v5).";
+    return merged.copyWith(
+      sourceNote: merged.sourceNote.isEmpty ? note : merged.sourceNote,
+      sourceNoteId: merged.sourceNoteId.isEmpty ? noteId : merged.sourceNoteId,
+    );
+  }
+
+  /// Members of the matan-map-v5 exact cluster that holds (bookId, number).
+  Future<List<Map<String, dynamic>>> _matanMembersFor(
+    String bookId,
+    String number,
+  ) async {
+    final rows = await _matanMapRows();
+    final row = rows.where((r) => '${r["k"] ?? ""}' == bookId).firstOrNull?["v"];
+    if (row is! List) return const [];
+    for (final entry in row) {
+      if (entry is! Map) continue;
+      if ('${entry["n"] ?? ""}' != number) continue;
+      final members = entry["members"];
+      if (members is! List) return const [];
+      return members
+          .whereType<Map>()
+          .map((e) => e.cast<String, dynamic>())
+          .toList();
+    }
+    return const [];
+  }
+
+  Future<List<Map<String, dynamic>>> _matanMapRows() async {
+    const key = "matan_map_v5_exact";
+    if (_crossLinkCache.containsKey(key)) return _crossLinkCache[key]!;
+    final rows = await remote.fetchNdjson("links/$key.ndjson");
+    _crossLinkCache[key] = Future.value(rows);
+    return rows;
+  }
+
+  /// One translation row, one Range request, keyed by the owning book index.
+  Future<String> _editionText(
+    String language,
+    String bookId,
+    String number,
+  ) async {
+    try {
+      final index = await remote.fetchNdjson(
+        "editions/$language-${bookId}_index.ndjson",
+      );
+      final row = index.where((e) => '${e["n"] ?? ""}' == number).firstOrNull;
+      if (row == null) return "";
+      final start = (row["s"] as num?)?.toInt();
+      final end = (row["e"] as num?)?.toInt();
+      if (start == null || end == null || end < start) return "";
+      final text = await remote.fetchRange(
+        "editions/$language-$bookId.ndjson",
+        start,
+        end,
+      );
+      final edition = parseNdjson(text).whereType<Map>().firstOrNull;
+      return edition == null ? "" : '${edition["t"] ?? ""}';
+    } catch (_) {
+      return "";
+    }
+  }
+
+  Future<List<Hadith>> _crossLinkedCandidates(Hadith native) async {
     final crossRows = await _crossLinks(native.bookId);
-    final link = crossRows.where((r) => r['number'] == native.number).firstOrNull;
-    final refs = link?['refs'] as List<String>? ?? const <String>[];
+    final link = crossRows.where((r) => r["number"] == native.number).firstOrNull;
+    final refs = link?["refs"] as List<String>? ?? const <String>[];
     if (refs.isEmpty) return const [];
 
     // Refs use source-book native numbering; only accept an exact row match.
     final candidates = <Hadith>[];
     for (final ref in refs) {
-      final colon = ref.indexOf(':');
+      final colon = ref.indexOf(":");
       if (colon <= 0 || colon == ref.length - 1) continue;
       final sourceBook = ref.substring(0, colon);
       final sourceNumber = ref.substring(colon + 1);
@@ -170,8 +292,12 @@ class HadeethRepository {
       candidates.add(candidate);
     }
     candidates.sort((a, b) {
-      final aScore = (a.rawis.isNotEmpty ? 4 : 0) + (a.gradings.isNotEmpty ? 2 : 0) + (a.grade.isNotEmpty ? 1 : 0);
-      final bScore = (b.rawis.isNotEmpty ? 4 : 0) + (b.gradings.isNotEmpty ? 2 : 0) + (b.grade.isNotEmpty ? 1 : 0);
+      final aScore = (a.rawis.isNotEmpty ? 4 : 0) +
+          (a.gradings.isNotEmpty ? 2 : 0) +
+          (a.grade.isNotEmpty ? 1 : 0);
+      final bScore = (b.rawis.isNotEmpty ? 4 : 0) +
+          (b.gradings.isNotEmpty ? 2 : 0) +
+          (b.grade.isNotEmpty ? 1 : 0);
       return bScore.compareTo(aScore);
     });
     return candidates;
@@ -249,6 +375,40 @@ class HadeethRepository {
   /// Test seam: merge explicit confirmed linked rows without network access.
   Future<Hadith> completeFromLinkedSourcesForTest(Hadith native, Hadith linked) async =>
       _mergeLinkedCandidates(native, [linked]);
+
+  /// Test seam: read a fixture through the app's own path resolution.
+  Future<String?> debugReadForTest(String path) => _read(path);
+
+  /// Test seam: merge and edition-hydrate explicit rows without network access.
+  /// `read` lets a test supply fixture text, because Dart privacy stops a test
+  /// class from overriding the private `_read`.
+  Future<Hadith> hydrateFromLinkedRowsForTest(
+    Hadith native,
+    List<Hadith> linked, {
+    Future<String?> Function(String path)? read,
+  }) async {
+    final fetch = read ?? _read;
+    var merged = _mergeLinkedCandidates(native, linked);
+    final otherTexts = <String, List<Map<String, String>>>{
+      for (final entry in merged.otherTexts.entries)
+        entry.key: List<Map<String, String>>.from(entry.value),
+    };
+    for (final row in linked) {
+      for (final language in const ["eng", "fra", "tur"]) {
+        final raw = await fetch("editions/$language-${row.bookId}.ndjson");
+        if (raw == null) continue;
+        final edition = parseNdjson(raw).whereType<Map>().firstOrNull;
+        if (edition == null) continue;
+        final code = {"eng": "en", "fra": "fra", "tur": "tur"}[language]!;
+        otherTexts[code] = [
+          ...(otherTexts[code] ?? const <Map<String, String>>[]),
+          {"source": language, "text": '${edition["t"] ?? ""}'},
+        ];
+      }
+    }
+    merged = merged.copyWith(otherTexts: otherTexts);
+    return merged;
+  }
 
   Future<List<IndexEntry>> index(String bookId, {bool refresh = false}) async {
     if (_index.containsKey(bookId) && !refresh) return _index[bookId]!;
