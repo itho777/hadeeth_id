@@ -142,23 +142,11 @@ class _NawawiLinkedRepositoryFixture extends HadeethRepository {
 
   @override
   Future<Hadith?> getHadith(String bookId, String number) async {
-    if (bookId == 'nawawi' && number == '9') {
-      return Hadith.fromJson(
-        jsonDecode(File('test/fixtures/nawawi_row9.ndjson').readAsStringSync())
-            as Map<String, dynamic>,
-        bookIdFallback: bookId,
-      );
-    }
-    if (bookId == 'bukhari' && number == '6926') {
-      return Hadith.fromJson(
-        jsonDecode(
-              File('test/fixtures/bukhari_row6926.ndjson').readAsStringSync(),
-            )
-            as Map<String, dynamic>,
-        bookIdFallback: bookId,
-      );
-    }
-    return null;
+    final path = bookId == 'nawawi'
+        ? 'test/fixtures/nawawi_row9.ndjson'
+        : 'test/fixtures/bukhari_row6926.ndjson';
+    final row = jsonDecode(File(path).readAsStringSync()) as Map<String, dynamic>;
+    return Hadith.fromJson(row, bookIdFallback: bookId);
   }
 
   /// Fixture path map. Public so it can be handed to the repository seam:
