@@ -278,29 +278,55 @@ class HadeethRepository {
     return row.copyWith(otherTexts: otherTexts);
   }
 
-  /// Members of the matan-map-v5 exact cluster that holds (bookId, number).
+  /// Members of the matan-map-v6 cluster that holds (bookId, number).
+  ///
+  /// The map is served indexed so nothing is downloaded whole:
+  ///   `links/matan_v6/{book}_index.ndjson` = one {n, s, e} row per hadith
+  ///   `links/matan_v6/{book}.ndjson` = the body, read only by Range
+  /// A miss is cached so a book with no clusters is asked only once.
   Future<List<Map<String, dynamic>>> _matanMembersFor(
     String bookId,
     String number,
   ) async {
-    final rows = await _matanMapRows();
-    for (final r in rows) {
-      if ('${r["k"] ?? ""}' != bookId) continue;
-      final clusters = r["v"];
-      if (clusters is! List) return const [];
-      for (final entry in clusters) {
-        if (entry is! Map) continue;
-        if ('${entry["n"] ?? ""}' != number) continue;
-        final members = entry["members"];
-        if (members is! List) return const [];
-        return members
-            .whereType<Map>()
-            .map((e) => e.cast<String, dynamic>())
-            .toList();
+    final index = await _matanIndexFor(bookId);
+    Map<String, dynamic>? entry;
+    for (final row in index) {
+      if ('${row["n"] ?? ""}' == number) {
+        entry = row;
+        break;
       }
-      return const [];
     }
-    return const [];
+    if (entry == null) return const [];
+    final start = (entry["s"] as num?)?.toInt();
+    final end = (entry["e"] as num?)?.toInt();
+    if (start == null || end == null || end < start) return const [];
+    final text = await remote.fetchRange(
+      "links/matan_v6/$bookId.ndjson",
+      start,
+      end,
+    );
+    final rows = parseNdjson(text).whereType<Map>().toList();
+    if (rows.isEmpty) return const [];
+    final members = rows.first["m"];
+    if (members is! List) return const [];
+    return members
+        .whereType<List>()
+        .where((pair) => pair.length >= 2)
+        .map((pair) => <String, dynamic>{
+              "book": '${pair[0]}',
+              "n": '${pair[1]}',
+            })
+        .toList();
+  }
+
+  /// Byte-range index for one book's v6 clusters, cached after first read.
+  Future<List<Map<String, dynamic>>> _matanIndexFor(String bookId) async {
+    final key = "matan_v6_index_$bookId";
+    final cached = _crossLinkCache[key];
+    if (cached != null) return cached;
+    final future = remote.fetchNdjson("links/matan_v6/${bookId}_index.ndjson");
+    _crossLinkCache[key] = future;
+    return future;
   }
 
   /// Edition files are keyed by FAWAZ numbering while the app addresses hadith
@@ -329,14 +355,6 @@ class HadeethRepository {
     }
     _lidwaToFawaz[bookId] = map;
     return map;
-  }
-
-  Future<List<Map<String, dynamic>>> _matanMapRows() async {
-    const key = "matan_map_v5_exact";
-    if (_crossLinkCache.containsKey(key)) return _crossLinkCache[key]!;
-    final rows = await remote.fetchNdjson("links/$key.ndjson");
-    _crossLinkCache[key] = Future.value(rows);
-    return rows;
   }
 
   /// Fetch one row without completing it. Used for cluster members so that
