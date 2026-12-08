@@ -460,11 +460,10 @@ class HadeethRepository {
       // first or the request can resolve to a different narration.
       final fawazNumbers = await _lidwaToFawazFor(bookId);
       final fawazNumber = fawazNumbers[number] ?? number;
-      final index = await remote.fetchNdjson(
-        "editions/$language-${bookId}_index.ndjson",
-      );
-      final row =
-          index.where((e) => '${e["n"] ?? ""}' == fawazNumber).firstOrNull;
+      // The index is a fixed-width table (`editions_idx/{lang}-{book}.tsv`):
+      // every row is 23 bytes, so one 23-byte Range read answers any lookup.
+      // Downloading the JSON index whole cost ~260 KB per language.
+      final row = await remote.fetchEditionRow(language, bookId, fawazNumber);
       if (row == null) return "";
       final start = (row["s"] as num?)?.toInt();
       final end = (row["e"] as num?)?.toInt();
