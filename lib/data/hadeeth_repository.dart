@@ -297,6 +297,34 @@ class HadeethRepository {
     return const [];
   }
 
+  /// Edition files are keyed by FAWAZ numbering while the app addresses hadith
+  /// by LIDWA numbering. `links/<book>.ndjson` maps one to the other: rows are
+  /// {k: fawaz number, v: {fawaz_id, lidwa_id, ahmedbaset_id}}. Without this
+  /// translation the app asked edition n=7 for lidwa 7 and got fawaz 7 — a
+  /// different narration.
+  final Map<String, Map<String, String>> _lidwaToFawaz = {};
+
+  Future<Map<String, String>> _lidwaToFawazFor(String bookId) async {
+    final cached = _lidwaToFawaz[bookId];
+    if (cached != null) return cached;
+    final map = <String, String>{};
+    final rows = await _crossLinks(bookId);
+    for (final row in rows) {
+      final v = row['v'];
+      if (v is! Map) continue;
+      final lidwa = v['lidwa_id'];
+      final fawaz = v['fawaz_id'] ?? row['k'];
+      if (lidwa == null || fawaz == null) continue;
+      final lidwaIds = lidwa is List ? lidwa : [lidwa];
+      for (final id in lidwaIds) {
+        final key = '$id';
+        if (key.isNotEmpty && key != 'null') map[key] = '$fawaz';
+      }
+    }
+    _lidwaToFawaz[bookId] = map;
+    return map;
+  }
+
   Future<List<Map<String, dynamic>>> _matanMapRows() async {
     const key = "matan_map_v5_exact";
     if (_crossLinkCache.containsKey(key)) return _crossLinkCache[key]!;
@@ -335,10 +363,15 @@ class HadeethRepository {
     String number,
   ) async {
     try {
+      // Edition files are keyed by fawaz numbering; translate the lidwa number
+      // first or the request can resolve to a different narration.
+      final fawazNumbers = await _lidwaToFawazFor(bookId);
+      final fawazNumber = fawazNumbers[number] ?? number;
       final index = await remote.fetchNdjson(
         "editions/$language-${bookId}_index.ndjson",
       );
-      final row = index.where((e) => '${e["n"] ?? ""}' == number).firstOrNull;
+      final row =
+          index.where((e) => '${e["n"] ?? ""}' == fawazNumber).firstOrNull;
       if (row == null) return "";
       final start = (row["s"] as num?)?.toInt();
       final end = (row["e"] as num?)?.toInt();
@@ -451,6 +484,20 @@ class HadeethRepository {
       gradeId: gradeId,
       gradings: gradings,
       otherTexts: otherTexts,
+      // Record what this row owned before the merge so the UI can show native
+      // data in the pills and keep borrowed material in the linked section.
+      nativeLanguages: native.nativeLanguages.isNotEmpty
+          ? native.nativeLanguages
+          : {
+              if (native.textId.isNotEmpty) 'id',
+              if (native.textEn.isNotEmpty) 'en',
+              if (native.textAr.isNotEmpty) 'ar',
+            },
+      nativeRawiCount:
+          native.nativeRawiCount > 0 ? native.nativeRawiCount : native.rawis.length,
+      nativeGradingCount: native.nativeGradingCount > 0
+          ? native.nativeGradingCount
+          : native.gradings.length,
       sourceNote: 'Missing fields were filled from confirmed linked source data: $sourceList.',
       sourceNoteId: 'Data yang kosong dilengkapi dari sumber tertaut terkonfirmasi: $sourceList.',
     );

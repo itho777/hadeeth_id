@@ -266,6 +266,9 @@ class Hadith {
     this.syarah,
     this.sourceNote = '',
     this.sourceNoteId = '',
+    this.nativeLanguages = const <String>{},
+    this.nativeRawiCount = 0,
+    this.nativeGradingCount = 0,
   });
 
   final String id;
@@ -289,6 +292,28 @@ class Hadith {
   /// fields absent from this collection's native row.
   final String sourceNote;
   final String sourceNoteId;
+
+  /// Languages, sanad entries and grading entries this row owned BEFORE linked
+  /// completion. The detail page shows only native data in the pills and keeps
+  /// borrowed material in the linked selector, so the two never blur together.
+  final Set<String> nativeLanguages;
+  final int nativeRawiCount;
+  final int nativeGradingCount;
+
+  bool isNativeLanguage(String code) =>
+      nativeLanguages.isEmpty || nativeLanguages.contains(code);
+
+  /// Sanad entries belonging to this row itself.
+  List<RawiRef> get nativeRawis =>
+      nativeRawiCount <= 0 || nativeRawiCount >= rawis.length
+          ? rawis
+          : rawis.take(nativeRawiCount).toList();
+
+  /// Sanad entries that came from a linked cluster member.
+  List<RawiRef> get linkedRawis =>
+      nativeRawiCount <= 0 || nativeRawiCount >= rawis.length
+          ? const <RawiRef>[]
+          : rawis.skip(nativeRawiCount).toList();
 
   String get key => '$bookId:$number';
 
@@ -377,6 +402,17 @@ class Hadith {
       syarah: j['syarah'] is Map
           ? Syarah.fromJson((j['syarah'] as Map).cast<String, dynamic>())
           : null,
+      nativeLanguages: {
+        if (_asString(j['text_id']).isNotEmpty) 'id',
+        if (_asString(j['text_en']).isNotEmpty) 'en',
+        if (_asString(j['text_ar']).isNotEmpty) 'ar',
+        for (final entry in other.entries)
+          if (entry.value.any((e) => (e['text'] ?? '').isNotEmpty)) entry.key,
+      },
+      nativeRawiCount:
+          (j['rawis'] as List?)?.whereType<Map>().length ?? 0,
+      nativeGradingCount:
+          (j['gradings'] as List?)?.whereType<Map>().length ?? 0,
     );
   }
 
@@ -399,6 +435,9 @@ class Hadith {
     Syarah? syarah,
     String? sourceNote,
     String? sourceNoteId,
+    Set<String>? nativeLanguages,
+    int? nativeRawiCount,
+    int? nativeGradingCount,
   }) {
     return Hadith(
       id: id ?? this.id,
@@ -419,6 +458,9 @@ class Hadith {
       syarah: syarah ?? this.syarah,
       sourceNote: sourceNote ?? this.sourceNote,
       sourceNoteId: sourceNoteId ?? this.sourceNoteId,
+      nativeLanguages: nativeLanguages ?? this.nativeLanguages,
+      nativeRawiCount: nativeRawiCount ?? this.nativeRawiCount,
+      nativeGradingCount: nativeGradingCount ?? this.nativeGradingCount,
     );
   }
 }
