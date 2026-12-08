@@ -181,16 +181,30 @@ class HadeethRepository {
 
     if (needsMeta || needsText) {
       final linkedRows = <Hadith>[];
-      final alternatives = await _matanMembersFor(native.bookId, native.number);
-      for (final member in alternatives) {
+      // Two feeds, one target list: the matan cluster (text-verified) and the
+      // v6 Update package (origin-tagged). Dedupe before fetching so a target
+      // costs one read no matter how many feeds named it.
+      final seen = <String>{};
+      final targets = <Map<String, String>>[];
+      for (final member in await _matanMembersFor(native.bookId, native.number)) {
+        targets.add({
+          "book": '${member["book"] ?? ""}',
+          "n": '${member["n"] ?? ""}',
+        });
+      }
+      for (final target in await _updateTargetsFor(native.bookId, native.number)) {
+        targets.add(target);
+      }
+      for (final target in targets) {
         if (linkedRows.length >= _maxClusterMembers) break;
-        final book = '${member["book"] ?? ""}';
-        final number = '${member["n"] ?? ""}';
+        final book = target["book"] ?? "";
+        final number = target["n"] ?? "";
         if (book.isEmpty || number.isEmpty) continue;
         if (book == native.bookId && number == native.number) continue;
         // fawaz_* is the same collection in another edition, never a metadata
         // source for this row.
         if (book.startsWith("fawaz_")) continue;
+        if (!seen.add("$book|$number")) continue;
         final row = await _rawHadith(book, number);
         if (row == null || row.bookId != book || row.number != number) continue;
         linkedRows.add(row);
@@ -208,9 +222,9 @@ class HadeethRepository {
 
     if (identical(merged, native) || merged == native) return native;
     const note = "Missing fields were filled from cross-book members of the same "
-        "Arabic matan cluster (matan-map-v5).";
+        "Arabic matan cluster (matan-map-v6).";
     const noteId = "Data yang kosong dilengkapi dari anggota lintas-kitab dalam "
-        "klaster matan Arab yang sama (matan-map-v5).";
+        "klaster matan Arab yang sama (matan-map-v6).";
     return merged.copyWith(
       sourceNote: merged.sourceNote.isEmpty ? note : merged.sourceNote,
       sourceNoteId: merged.sourceNoteId.isEmpty ? noteId : merged.sourceNoteId,
@@ -276,6 +290,61 @@ class HadeethRepository {
     }
     if (!changed) return row;
     return row.copyWith(otherTexts: otherTexts);
+  }
+
+  /// Cross-book targets for one hadith from the v6 Update links package.
+  ///
+  /// Served indexed like every other feed, so a lookup is one small Range read
+  /// rather than a per-book download. Rows carry the target's origin because
+  /// the same number exists in more than one edition.
+  Future<List<Map<String, String>>> _updateTargetsFor(
+    String bookId,
+    String number,
+  ) async {
+    final index = await _updateIndexFor(bookId);
+    if (index.isEmpty) return const [];
+    Map<String, dynamic>? entry;
+    for (final row in index) {
+      if ('${row["n"] ?? ""}' == number) {
+        entry = row;
+        break;
+      }
+    }
+    if (entry == null) return const [];
+    final start = (entry["s"] as num?)?.toInt();
+    final end = (entry["e"] as num?)?.toInt();
+    if (start == null || end == null || end < start) return const [];
+    final text = await remote.fetchRange(
+      "links/update_v6/$bookId.ndjson",
+      start,
+      end,
+    );
+    final rows = parseNdjson(text).whereType<Map>().toList();
+    if (rows.isEmpty) return const [];
+    final targets = rows.first["t"];
+    if (targets is! List) return const [];
+    return targets
+        .whereType<List>()
+        .where((t) => t.length >= 2)
+        .map((t) => <String, String>{
+              "book": '${t[0]}',
+              "n": '${t[1]}',
+              "origin": t.length >= 3 ? '${t[2]}' : "",
+            })
+        .toList();
+  }
+
+  /// Byte-range index for one book's Update links, cached after first read.
+  /// A 404 book is cached as empty so it is asked only once.
+  Future<List<Map<String, dynamic>>> _updateIndexFor(String bookId) async {
+    final key = "update_v6_index_$bookId";
+    final cached = _crossLinkCache[key];
+    if (cached != null) return cached;
+    final future = remote
+        .fetchNdjson("links/update_v6/${bookId}_index.ndjson")
+        .catchError((_) => <Map<String, dynamic>>[]);
+    _crossLinkCache[key] = future;
+    return future;
   }
 
   /// Members of the matan-map-v6 cluster that holds (bookId, number).
