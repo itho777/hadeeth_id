@@ -699,6 +699,10 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
               ),
             ],
           ),
+          if (selected.renumbered) ...[
+            const SizedBox(height: 6),
+            _provenanceNotice(context, selected, lang),
+          ],
           const SizedBox(height: 6),
           Text(
             selected.text,
@@ -706,6 +710,52 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
           ),
         ],
       ],
+    );
+  }
+
+  /// Says, in plain words, that this text was fetched under another edition's
+  /// numbering. The old build mapped silently, and a wrong mapping then showed a
+  /// different hadith's translation with no sign anything was off.
+  Widget _provenanceNotice(
+    BuildContext context,
+    EditionOption option,
+    String lang,
+  ) {
+    final p = context.p;
+    final edition = option.edition.isEmpty ? 'edition' : option.edition;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: p.gold.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: p.gold.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.warning_amber_rounded, size: 14, color: p.gold),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              t(
+                'Linked from $edition number ${option.number}. This row is '
+                    'number ${option.nativeNumber}: the editions number hadiths '
+                    'differently, so check the wording before quoting it.',
+                'Ditautkan dari $edition nomor ${option.number}. Baris ini '
+                    'bernomor ${option.nativeNumber}: setiap edisi menomori '
+                    'hadis secara berbeda, jadi periksa redaksinya sebelum '
+                    'mengutipnya.',
+                lang,
+              ),
+              style: HText.labelSm.copyWith(
+                color: p.gold,
+                fontSize: 10,
+                height: 1.4,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 

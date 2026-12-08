@@ -5,11 +5,36 @@ String normaliseEditionText(String s) =>
 
 /// One alternative edition offered by the selector on the hadith page.
 class EditionOption {
-  EditionOption({required this.lang, required this.source, required this.text});
+  EditionOption({
+    required this.lang,
+    required this.source,
+    required this.text,
+    this.edition = '',
+    this.number = '',
+    this.nativeNumber = '',
+  });
 
   final String lang;
   final String source;
   final String text;
+
+  /// The dataset the text really came from (e.g. `fawazahmed0`). Empty for
+  /// text that arrived inline with the native row.
+  final String edition;
+
+  /// The hadith number the text sits under in that edition, and the number of
+  /// the row the reader opened. They can differ, and saying so is the point:
+  /// edition files use FAWAZ numbering while the app addresses LIDWA numbering.
+  final String number;
+  final String nativeNumber;
+
+  /// True when the translation had to be fetched under a different number than
+  /// the one this page shows. The UI must say so — the texts are not guaranteed
+  /// to be the same hadith when a mapping is wrong, and a silent swap shows
+  /// the wrong narration.
+  bool get renumbered => number.isNotEmpty &&
+      nativeNumber.isNotEmpty &&
+      number != nativeNumber;
 
   String get key => '$lang|$source|${text.length}:${text.hashCode}';
 
@@ -48,7 +73,14 @@ List<EditionOption> editionOptions(Hadith h) {
       if (text.isEmpty) continue;
       final normalised = normaliseEditionText(text);
       if (shown.contains(normalised) || !seen.add('$lang|$normalised')) continue;
-      out.add(EditionOption(lang: lang, source: (ed['source'] ?? '').trim(), text: text));
+      out.add(EditionOption(
+        lang: lang,
+        source: (ed['source'] ?? '').trim(),
+        text: text,
+        edition: (ed['edition'] ?? '').trim(),
+        number: (ed['number'] ?? '').trim(),
+        nativeNumber: h.number,
+      ));
     }
   });
   out.sort((a, b) {

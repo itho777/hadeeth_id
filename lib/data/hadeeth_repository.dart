@@ -50,6 +50,16 @@ class IndexEntry {
 /// Reader repository. Everything resolves against the same R2 contract the web
 /// app uses (`api/<book>_index.ndjson` + byte ranges into `api/<book>.ndjson`),
 /// with the local offline mirror taking precedence when a book is downloaded.
+/// A translation fetched from an edition file, with the number it was served
+/// under. Edition bodies use FAWAZ numbering, which can differ from the row's
+/// own (LIDWA) number, so the number is kept for provenance.
+class _EditionHit {
+  const _EditionHit(this.text, this.fawazNumber);
+
+  final String text;
+  final String fawazNumber;
+}
+
 class HadeethRepository {
   HadeethRepository({R2Client? remote, LocalStore? local})
       : remote = remote ?? R2Client(),
@@ -259,21 +269,29 @@ class HadeethRepository {
     // Nine edition indexes are independent; probe them together instead of
     // spending nine sequential round trips before the page can render.
     final found = <String, String>{};
+    final foundNumbers = <String, String>{};
     final probes = await Future.wait([
       for (final entry in languages.entries)
-        _editionText(entry.key, row.bookId, row.number)
-            .then((text) => MapEntry(entry.value, text)),
+        _editionTextWithNumber(entry.key, row.bookId, row.number)
+            .then((hit) => MapEntry(entry.value, hit)),
     ]);
     for (final probe in probes) {
-      if (probe.value.isEmpty) continue;
-      found[probe.key] = probe.value;
+      final hit = probe.value;
+      if (hit == null || hit.text.isEmpty) continue;
+      found[probe.key] = hit.text;
+      foundNumbers[probe.key] = hit.fawazNumber;
     }
     _editionCache[cacheKey] = found;
+    _editionNumberCache[cacheKey] = foundNumbers;
     if (found.isEmpty) return row;
-    return _attachEditions(row, found);
+    return _attachEditions(row, found, foundNumbers);
   }
 
-  Hadith _attachEditions(Hadith row, Map<String, String> found) {
+  Hadith _attachEditions(
+    Hadith row,
+    Map<String, String> found, [
+    Map<String, String> foundNumbers = const {},
+  ]) {
     final otherTexts = <String, List<Map<String, String>>>{
       for (final entry in row.otherTexts.entries)
         entry.key: List<Map<String, String>>.from(entry.value),
@@ -284,7 +302,16 @@ class HadeethRepository {
       if (list.any((e) => e["text"] == entry.value)) continue;
       otherTexts[entry.key] = [
         ...list,
-        {"source": entry.key, "text": entry.value},
+        {
+          // `source` is this app's language label; `edition` is the dataset the
+          // text really came from, and `number` is the number it sits under
+          // there. A reader checking a translation needs both.
+          "source": entry.key,
+          "text": entry.value,
+          "edition": "fawazahmed0",
+          "number": foundNumbers[entry.key] ?? "",
+          "origin": "linked",
+        },
       ];
       changed = true;
     }
@@ -404,6 +431,7 @@ class HadeethRepository {
   /// translation the app asked edition n=7 for lidwa 7 and got fawaz 7 — a
   /// different narration.
   final Map<String, Map<String, String>> _lidwaToFawaz = {};
+  final Map<String, Map<String, String>> _editionNumberCache = {};
 
   /// Public view of the lidwa -> fawaz numbering map, for tests and diagnostics.
   /// A silently empty map is the failure mode that shows the wrong narration.
@@ -473,8 +501,12 @@ class HadeethRepository {
     return Hadith.fromJson(rows.first, bookIdFallback: bookId);
   }
 
-  /// One translation row, one Range request, keyed by the owning book index.
-  Future<String> _editionText(
+  /// One translation row plus the fawaz number it was served under.
+  ///
+  /// Edition bodies are keyed by FAWAZ numbering while the app addresses rows by
+  /// LIDWA, so the number actually used is part of the provenance a reader needs
+  /// to check a translation for themselves.
+  Future<_EditionHit?> _editionTextWithNumber(
     String language,
     String bookId,
     String number,
@@ -486,21 +518,22 @@ class HadeethRepository {
       final fawazNumber = fawazNumbers[number] ?? number;
       // The index is a fixed-width table (`editions_idx/{lang}-{book}.tsv`):
       // every row is 23 bytes, so one 23-byte Range read answers any lookup.
-      // Downloading the JSON index whole cost ~260 KB per language.
       final row = await remote.fetchEditionRow(language, bookId, fawazNumber);
-      if (row == null) return "";
+      if (row == null) return null;
       final start = (row["s"] as num?)?.toInt();
       final end = (row["e"] as num?)?.toInt();
-      if (start == null || end == null || end < start) return "";
+      if (start == null || end == null || end < start) return null;
       final text = await remote.fetchRange(
         "editions/$language-$bookId.ndjson",
         start,
         end,
       );
       final edition = parseNdjson(text).whereType<Map>().firstOrNull;
-      return edition == null ? "" : '${edition["t"] ?? ""}';
+      final body = edition == null ? "" : '${edition["t"] ?? ""}';
+      if (body.isEmpty) return null;
+      return _EditionHit(body, fawazNumber);
     } catch (_) {
-      return "";
+      return null;
     }
   }
 
