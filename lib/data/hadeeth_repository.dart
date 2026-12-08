@@ -136,86 +136,140 @@ class HadeethRepository {
     return links;
   }
 
-  /// Complete missing fields from the Arabic matan map, then curated refs.
+  /// Complete missing metadata from Muse matan-map-v5 exact clusters.
   ///
-  /// Primary source is Muse matan-map-v5 (exact tier), published as
-  /// `links/matan_map_v5_exact.ndjson`: one row per book, `v` = list of
-  /// {n, cluster, members[]} where every member carries its OWN book and native
-  /// hadith number as produced by the text-based matcher. A candidate is fetched
-  /// by that member's book+number and accepted only when the row really belongs
-  /// to it, so a shared number can never select a different narration.
-  Future<Hadith> _completeFromLinkedSources(Hadith native) async {
-    final wantsLinkedData = native.rawis.isEmpty ||
+  /// The map at `links/matan_map_v5_exact.ndjson` has one row per book, `v` =
+  /// list of {n, cluster, members[]}. Every member carries its OWN book and
+  /// native hadith number from the text-based matcher, so a candidate is only
+  /// ever addressed as that member's book+number — a shared number alone can
+  /// never select a different narration.
+  ///
+  /// Metadata (sanad, grade) is borrowed from cluster members. Translations are
+  /// NOT borrowed: editions are indexed per book+number, so the native row reads
+  /// its own edition files. Members are fetched with [_rawHadith] because
+  /// completing a member would re-enter this method (the earlier infinite
+  /// loading came from that recursion).
+  Future<Hadith> _completeFromLinkedSources(
+    Hadith native, {
+    bool withEditions = false,
+  }) async {
+    if (native.textAr.isEmpty) return native;
+    final key = '${native.bookId}|${native.number}';
+    // Re-entry guard: a member fetch must never start a second completion pass.
+    if (!_completing.add(key)) return native;
+    try {
+      return await _completeLocked(native, withEditions: withEditions);
+    } finally {
+      _completing.remove(key);
+    }
+  }
+
+  static const int _maxClusterMembers = 12;
+
+  Future<Hadith> _completeLocked(
+    Hadith native, {
+    bool withEditions = false,
+  }) async {
+    final needsMeta = native.rawis.isEmpty ||
         native.grade.isEmpty ||
-        native.gradings.isEmpty ||
-        native.textEn.length < 40 ||
-        native.textId.length < 40 ||
-        native.availableLanguages.length < 3;
-    if (!wantsLinkedData) return native;
+        native.gradings.isEmpty;
+    final needsText = native.textEn.length < 40 || native.textId.length < 40;
+    final needsEditions = !const {"urd", "ben", "tam", "rus", "fra", "tur"}
+        .any(native.availableLanguages.contains);
 
-    final alternatives = await _matanMembersFor(native.bookId, native.number);
-    final linkedRows = <Hadith>[];
-    for (final member in alternatives) {
-      final book = '${member["book"] ?? ""}';
-      final number = '${member["n"] ?? ""}';
-      if (book.isEmpty || number.isEmpty) continue;
-      if (book == native.bookId && number == native.number) continue;
-      // fawaz_* datasets are the same collection in another edition: useful for
-      // an edition lookup, never a metadata source for this row.
-      if (book.startsWith("fawaz_")) continue;
-      final row = await getHadith(book, number);
-      if (row == null || row.bookId != book || row.number != number) continue;
-      linkedRows.add(row);
-    }
+    var merged = native;
 
-    var merged = _mergeLinkedCandidates(native, linkedRows);
-    if (linkedRows.isEmpty) {
-      merged = _mergeLinkedCandidates(native, await _crossLinkedCandidates(native));
-    }
+    if (needsMeta || needsText) {
+      final linkedRows = <Hadith>[];
+      final alternatives = await _matanMembersFor(native.bookId, native.number);
+      for (final member in alternatives) {
+        if (linkedRows.length >= _maxClusterMembers) break;
+        final book = '${member["book"] ?? ""}';
+        final number = '${member["n"] ?? ""}';
+        if (book.isEmpty || number.isEmpty) continue;
+        if (book == native.bookId && number == native.number) continue;
+        // fawaz_* is the same collection in another edition, never a metadata
+        // source for this row.
+        if (book.startsWith("fawaz_")) continue;
+        final row = await _rawHadith(book, number);
+        if (row == null || row.bookId != book || row.number != number) continue;
+        linkedRows.add(row);
+      }
 
-    // Language editions are indexed per book+number, so every source is read
-    // from its own collection file, never from the native number.
-    final languageTexts = <String, List<Map<String, String>>>{
-      for (final entry in merged.otherTexts.entries)
-        entry.key: List<Map<String, String>>.from(entry.value),
-    };
-    const codes = {
-      "eng": "en",
-      "fra": "fra",
-      "tur": "tur",
-      "ben": "ben",
-      "urd": "urd",
-      "rus": "rus",
-      "tam": "tam",
-    };
-    for (final row in linkedRows) {
-      for (final language in codes.keys) {
-        final text = await _editionText(language, row.bookId, row.number);
-        if (text.isEmpty) continue;
-        final code = codes[language]!;
-        final list = languageTexts[code] ?? const <Map<String, String>>[];
-        if (!list.any((e) => e["text"] == text)) {
-          languageTexts[code] = [
-            ...list,
-            {"source": language, "text": text},
-          ];
-        }
+      merged = _mergeLinkedCandidates(native, linkedRows);
+      if (linkedRows.isEmpty) {
+        merged = _mergeLinkedCandidates(native, await _crossLinkedCandidates(native));
       }
     }
-    final loadedEditions = languageTexts.keys.length > merged.availableLanguages.length;
-    if (loadedEditions) merged = merged.copyWith(otherTexts: languageTexts);
 
-    if (merged == native) return native;
-    final note = loadedEditions
-        ? "Missing fields and additional language editions were filled from cross-book members of the same Arabic matan cluster (matan-map-v5)."
-        : "Missing fields were filled from cross-book members of the same Arabic matan cluster (matan-map-v5).";
-    final noteId = loadedEditions
-        ? "Data yang kosong dan edisi bahasa tambahan dilengkapi dari anggota lintas-kitab dalam klaster matan Arab yang sama (matan-map-v5)."
-        : "Data yang kosong dilengkapi dari anggota lintas-kitab dalam klaster matan Arab yang sama (matan-map-v5).";
+    if (withEditions && (needsEditions || needsText)) {
+      merged = await _withEditions(merged);
+    }
+
+    if (identical(merged, native) || merged == native) return native;
+    const note = "Missing fields were filled from cross-book members of the same "
+        "Arabic matan cluster (matan-map-v5).";
+    const noteId = "Data yang kosong dilengkapi dari anggota lintas-kitab dalam "
+        "klaster matan Arab yang sama (matan-map-v5).";
     return merged.copyWith(
       sourceNote: merged.sourceNote.isEmpty ? note : merged.sourceNote,
       sourceNoteId: merged.sourceNoteId.isEmpty ? noteId : merged.sourceNoteId,
     );
+  }
+
+  /// Attach language editions belonging to this row's own book+number.
+  ///
+  /// Editions live at `editions/<lang>-<book>.ndjson` with a byte-range index at
+  /// `editions/<lang>-<book>_index.ndjson`, so one Range request returns one
+  /// translation. Results are cached per book+number; the earlier code issued
+  /// rows x languages requests from inside the member loop.
+  Future<Hadith> _withEditions(Hadith row) async {
+    final cacheKey = '${row.bookId}|${row.number}';
+    final cached = _editionCache[cacheKey];
+    if (cached != null) {
+      if (cached.isEmpty) return row;
+      return _attachEditions(row, cached);
+    }
+
+    const languages = <String, String>{
+      "eng": "en",
+      "ind": "id",
+      "ara": "ar",
+      "urd": "urd",
+      "rus": "rus",
+      "fra": "fra",
+      "tur": "tur",
+      "ben": "ben",
+      "tam": "tam",
+    };
+    final found = <String, String>{};
+    for (final entry in languages.entries) {
+      final text = await _editionText(entry.key, row.bookId, row.number);
+      if (text.isEmpty) continue;
+      found[entry.value] = text;
+    }
+    _editionCache[cacheKey] = found;
+    if (found.isEmpty) return row;
+    return _attachEditions(row, found);
+  }
+
+  Hadith _attachEditions(Hadith row, Map<String, String> found) {
+    final otherTexts = <String, List<Map<String, String>>>{
+      for (final entry in row.otherTexts.entries)
+        entry.key: List<Map<String, String>>.from(entry.value),
+    };
+    var changed = false;
+    for (final entry in found.entries) {
+      final list = otherTexts[entry.key] ?? const <Map<String, String>>[];
+      if (list.any((e) => e["text"] == entry.value)) continue;
+      otherTexts[entry.key] = [
+        ...list,
+        {"source": entry.key, "text": entry.value},
+      ];
+      changed = true;
+    }
+    if (!changed) return row;
+    return row.copyWith(otherTexts: otherTexts);
   }
 
   /// Members of the matan-map-v5 exact cluster that holds (bookId, number).
@@ -224,17 +278,21 @@ class HadeethRepository {
     String number,
   ) async {
     final rows = await _matanMapRows();
-    final row = rows.where((r) => '${r["k"] ?? ""}' == bookId).firstOrNull?["v"];
-    if (row is! List) return const [];
-    for (final entry in row) {
-      if (entry is! Map) continue;
-      if ('${entry["n"] ?? ""}' != number) continue;
-      final members = entry["members"];
-      if (members is! List) return const [];
-      return members
-          .whereType<Map>()
-          .map((e) => e.cast<String, dynamic>())
-          .toList();
+    for (final r in rows) {
+      if ('${r["k"] ?? ""}' != bookId) continue;
+      final clusters = r["v"];
+      if (clusters is! List) return const [];
+      for (final entry in clusters) {
+        if (entry is! Map) continue;
+        if ('${entry["n"] ?? ""}' != number) continue;
+        final members = entry["members"];
+        if (members is! List) return const [];
+        return members
+            .whereType<Map>()
+            .map((e) => e.cast<String, dynamic>())
+            .toList();
+      }
+      return const [];
     }
     return const [];
   }
@@ -245,6 +303,29 @@ class HadeethRepository {
     final rows = await remote.fetchNdjson("links/$key.ndjson");
     _crossLinkCache[key] = Future.value(rows);
     return rows;
+  }
+
+  /// Fetch one row without completing it. Used for cluster members so that
+  /// borrowing metadata cannot recurse back into completion.
+  Future<Hadith?> _rawHadith(String bookId, String number) async {
+    final idx = await index(bookId);
+    if (idx.isEmpty) return null;
+    final entry = _findEntry(idx, number);
+    if (entry == null) return null;
+    final text = await _read(rowsPath(bookId), start: entry.start, end: entry.end);
+    if (text == null) return null;
+    final rows = parseNdjson(text)
+        .whereType<Map>()
+        .map((e) => e.cast<String, dynamic>())
+        .toList();
+    if (rows.isEmpty) return null;
+    for (final r in rows) {
+      final n = '${r["hadith_number"] ?? r["id"]}';
+      if (n == number || '${r["id"]}' == number) {
+        return Hadith.fromJson(r, bookIdFallback: bookId);
+      }
+    }
+    return Hadith.fromJson(rows.first, bookIdFallback: bookId);
   }
 
   /// One translation row, one Range request, keyed by the owning book index.
@@ -287,7 +368,7 @@ class HadeethRepository {
       if (colon <= 0 || colon == ref.length - 1) continue;
       final sourceBook = ref.substring(0, colon);
       final sourceNumber = ref.substring(colon + 1);
-      final candidate = await getHadith(sourceBook, sourceNumber);
+      final candidate = await _rawHadith(sourceBook, sourceNumber);
       if (candidate == null || candidate.number != sourceNumber) continue;
       candidates.add(candidate);
     }
@@ -302,6 +383,9 @@ class HadeethRepository {
     });
     return candidates;
   }
+
+  final Map<String, Map<String, String>> _editionCache = {};
+  final Set<String> _completing = {};
 
   Hadith _mergeLinkedCandidates(Hadith native, List<Hadith> candidates) {
     if (candidates.isEmpty) return native;
@@ -451,7 +535,7 @@ class HadeethRepository {
     }
     pick ??= rows.first;
     final native = Hadith.fromJson(pick, bookIdFallback: bookId);
-    return _completeFromLinkedSources(native);
+    return _completeFromLinkedSources(native, withEditions: true);
   }
 
   /// Load every row of a book (full download / offline bootstrap).
@@ -474,11 +558,7 @@ class HadeethRepository {
     }
     if (entries.isEmpty) return const [];
     final nativeRows = await _fetchEntries(bookId, entries);
-    final completed = <Hadith>[];
-    for (final h in nativeRows) {
-      completed.add(await _completeFromLinkedSources(h));
-    }
-    return completed;
+    return _completeAll(nativeRows);
   }
 
   /// Sequential reading page for a whole book, used by "Read sequential".
@@ -487,11 +567,7 @@ class HadeethRepository {
     if (idx.isEmpty) return const [];
     final slice = idx.skip(offset).take(limit).toList();
     final page = await _fetchEntries(bookId, slice);
-    final completed = <Hadith>[];
-    for (final h in page) {
-      completed.add(await _completeFromLinkedSources(h));
-    }
-    return completed;
+    return _completeAll(page);
   }
 
   Future<List<Hadith>> hadithsByNumbers(String bookId, List<String> numbers) async {
@@ -505,11 +581,33 @@ class HadeethRepository {
     }
     entries.sort((a, b) => a.start.compareTo(b.start));
     final nativeRows = await _fetchEntries(bookId, entries);
-    final completed = <Hadith>[];
-    for (final h in nativeRows) {
-      completed.add(await _completeFromLinkedSources(h));
+    return _completeAll(nativeRows);
+  }
+
+  /// Complete a batch of rows with bounded concurrency, preserving order.
+  ///
+  /// Completion is per-row network work; awaiting 20 rows serially left list and
+  /// chapter screens spinning. Six at a time keeps the request count civil.
+  static const int _completionConcurrency = 6;
+
+  Future<List<Hadith>> _completeAll(List<Hadith> rows) async {
+    if (rows.isEmpty) return rows;
+    final out = List<Hadith?>.filled(rows.length, null);
+    var next = 0;
+
+    Future<void> worker() async {
+      while (true) {
+        final index = next++;
+        if (index >= rows.length) return;
+        out[index] = await _completeFromLinkedSources(rows[index]);
+      }
     }
-    return completed;
+
+    final workers = <Future<void>>[
+      for (var i = 0; i < _completionConcurrency; i++) worker(),
+    ];
+    await Future.wait(workers);
+    return [for (var i = 0; i < rows.length; i++) out[i] ?? rows[i]];
   }
 
   Future<List<Hadith>> _fetchEntries(String bookId, List<IndexEntry> entries) async {

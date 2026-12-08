@@ -170,11 +170,11 @@ class _HadithListPageState extends State<HadithListPage> {
             language: lang,
           ),
           const SizedBox(height: 12),
-          Text(
-            h.translation(lang),
+          ExpandableText(
+            text: h.translation(lang),
             style: HText.bodySm.copyWith(color: p.textSecondary, height: 1.55),
-            maxLines: 4,
-            overflow: TextOverflow.ellipsis,
+            collapsedLines: 4,
+            language: lang,
           ),
           if (narrator.isNotEmpty) ...[
             const SizedBox(height: 10),

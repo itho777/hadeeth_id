@@ -40,7 +40,6 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
   String _next = '';
   bool _loading = true;
   bool _showAllGradings = false;
-  bool _translationExpanded = false;
   String _transTab = 'id';
   String? _editionKey;
 
@@ -322,7 +321,14 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
             ],
           ),
           const SizedBox(height: 16),
-          ArabicBlock(text: h.textAr, size: state.arabicSize),
+          ArabicBlock(
+            key: ValueKey('detail-arabic-${h.key}'),
+            text: h.textAr,
+            size: state.arabicSize,
+            maxLines: 8,
+            expandable: true,
+            language: lang,
+          ),
           const SizedBox(height: 18),
           Container(height: 1, color: p.divider),
           const SizedBox(height: 14),
@@ -466,46 +472,14 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
   }
 
   Widget _translationText(String text, String lang) {
-    final p = context.p;
-    const collapsedLines = 6;
-    final style = HText.body.copyWith(color: p.textSecondary, height: 1.65);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final painter = TextPainter(
-          text: TextSpan(text: text, style: style),
-          textDirection: Directionality.of(context),
-          maxLines: collapsedLines,
-        )..layout(maxWidth: constraints.maxWidth);
-        final canExpand = painter.didExceedMaxLines;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              text,
-              style: style,
-              maxLines: _translationExpanded ? null : collapsedLines,
-              overflow: _translationExpanded
-                  ? TextOverflow.clip
-                  : TextOverflow.ellipsis,
-            ),
-            if (canExpand)
-              Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: TextButton(
-                  onPressed: () => setState(
-                    () => _translationExpanded = !_translationExpanded,
-                  ),
-                  child: Text(
-                    _translationExpanded
-                        ? (lang == 'id' ? 'Lebih sedikit' : 'Show less')
-                        : (lang == 'id' ? 'Selengkapnya' : 'Read more'),
-                    style: HText.labelSm.copyWith(color: p.emerald),
-                  ),
-                ),
-              ),
-          ],
-        );
-      },
+    return ExpandableText(
+      text: text,
+      style: HText.body.copyWith(
+        color: context.p.textSecondary,
+        height: 1.65,
+      ),
+      collapsedLines: 6,
+      language: lang,
     );
   }
 

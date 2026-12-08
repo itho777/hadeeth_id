@@ -266,6 +266,75 @@ class _ArabicBlockState extends State<ArabicBlock> {
   }
 }
 
+/// Collapsible single-language text: clamps to [collapsedLines] and shows a
+/// matched more/less control. Used for translation bodies on every page so the
+/// list and detail views behave the same way.
+class ExpandableText extends StatefulWidget {
+  const ExpandableText({
+    super.key,
+    required this.text,
+    required this.style,
+    this.collapsedLines = 4,
+    this.language = 'en',
+  });
+
+  final String text;
+  final TextStyle style;
+  final int collapsedLines;
+  final String language;
+
+  @override
+  State<ExpandableText> createState() => _ExpandableTextState();
+}
+
+class _ExpandableTextState extends State<ExpandableText> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.p;
+    final text = widget.text;
+    if (text.trim().isEmpty) return const SizedBox.shrink();
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Measure with the real rendered width so the control appears exactly
+        // when the text overflows, not before or after.
+        final painter = TextPainter(
+          text: TextSpan(text: text, style: widget.style),
+          textDirection: Directionality.of(context),
+          maxLines: widget.collapsedLines,
+        )..layout(maxWidth: constraints.maxWidth);
+        final overflows = painter.didExceedMaxLines;
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              text,
+              style: widget.style,
+              maxLines: _expanded ? null : widget.collapsedLines,
+              overflow: _expanded ? TextOverflow.clip : TextOverflow.ellipsis,
+            ),
+            if (overflows)
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: TextButton(
+                  onPressed: () => setState(() => _expanded = !_expanded),
+                  child: Text(
+                    _expanded
+                        ? (widget.language == 'id' ? 'Lebih sedikit' : 'Show less')
+                        : (widget.language == 'id' ? 'Selengkapnya' : 'Read more'),
+                    style: HText.labelSm.copyWith(color: p.emerald),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
 class EmptyState extends StatelessWidget {
   const EmptyState({super.key, required this.icon, required this.title, required this.message, this.action});
 
