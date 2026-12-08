@@ -1818,18 +1818,35 @@ async function loadHadithDetail() {
       // If selected option was removed, reset to first available
       if (!selectElem.value && selectElem.options.length > 0) {
         selectElem.value = selectElem.options[0].value;
-        const cardBox = selectElem.closest('.p-5');
-        const targetP = cardBox ? cardBox.querySelector('p') : null;
+        const targetP = translationTargetFor(selectElem);
         if (targetP) updateTranslationBox(selectElem, targetP);
       }
     }
   })();
 
+  /**
+   * The element that holds a translation card's text.
+   *
+   * This used to be `cardBox.querySelector('p')`, but the card renders its text
+   * into a `div[data-english-text]` / `div[data-indonesian-text]` and contains
+   * no `<p>` at all — so the lookup returned null and every language change
+   * silently did nothing (the dropdown moved, the text never changed).
+   */
+  function translationTargetFor(selectElem) {
+    const cardBox = selectElem.closest('.p-5');
+    if (!cardBox) return null;
+    const textBox = cardBox.querySelector('[data-english-text], [data-indonesian-text]');
+    if (textBox) return textBox;
+    // Fallback: the last block-level child that is not the header row.
+    const header = selectElem.closest('div');
+    const children = [...cardBox.children].filter(el => el !== header);
+    return children.length ? children[children.length - 1] : null;
+  }
+
   // Listeners
   langSelects.forEach(selectElem => {
     selectElem.addEventListener('change', () => {
-      const cardBox = selectElem.closest('.p-5');
-      const targetP = cardBox ? cardBox.querySelector('p') : null;
+      const targetP = translationTargetFor(selectElem);
       
       // Update title dynamically on change
       const spanTitle = selectElem.parentElement.querySelector('span');
