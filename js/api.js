@@ -207,6 +207,94 @@ const HadeethAPI = {
   },
 
   /** Look up one index entry by hadith number, record id, or lidwa id. */
+  /**
+   * One row of an edition index, read as a fixed-width record.
+   *
+   * `editions_idx/{lang}-{book}_index.tsv` stores one 23-byte row per hadith:
+   *   key(6) start(8) end(8) newline      key = round(hadithNumber * 10)
+   * Rows are strictly increasing, so a lookup is one small Range read instead of
+   * downloading the ~260 KB JSON index. Returns {n, s, e} or null.
+   */
+  async fetchEditionRow(langCode, bookId, hadithNumber) {
+    const ROW = 23;
+    if (!this._editionRowCache) this._editionRowCache = {};
+    if (!this._editionRowBounds) this._editionRowBounds = {};
+    const ck = `${langCode}|${bookId}|${hadithNumber}`;
+    if (Object.prototype.hasOwnProperty.call(this._editionRowCache, ck)) {
+      return this._editionRowCache[ck];
+    }
+    const path = `editions_idx/${langCode}-${bookId}_index.tsv`;
+    const want = Math.round(Number(hadithNumber) * 10);
+    if (!Number.isFinite(want)) return null;
+
+    const readRange = async (start, end) => {
+      const res = await this._get(path, { headers: { Range: `bytes=${start}-${end}` } }, 20000);
+      return res ? await res.text() : '';
+    };
+
+    // Total size comes from a 1-byte probe; cached per file.
+    const bk = `${langCode}|${bookId}`;
+    let bounds = this._editionRowBounds[bk];
+    if (!bounds) {
+      const head = await readRange(0, ROW - 1);
+      if (head.length < 6) { this._editionRowCache[ck] = null; return null; }
+      const probe = await this._get(path, { headers: { Range: 'bytes=0-0' } }, 20000);
+      const cr = probe && probe.headers.get('content-range');
+      const total = cr ? Number(cr.split('/').pop()) : 0;
+      if (!total || total < ROW) { this._editionRowCache[ck] = null; return null; }
+      const rows = Math.floor(total / ROW);
+      const tail = await readRange((rows - 1) * ROW, rows * ROW - 1);
+      const minKey = Number(head.slice(0, 6));
+      const maxKey = Number(tail.slice(0, 6));
+      if (!Number.isFinite(minKey) || !Number.isFinite(maxKey) || maxKey <= minKey) {
+        this._editionRowCache[ck] = null;
+        return null;
+      }
+      bounds = { minKey, maxKey, rows };
+      this._editionRowBounds[bk] = bounds;
+    }
+    if (want < bounds.minKey || want > bounds.maxKey) {
+      this._editionRowCache[ck] = null;
+      return null;
+    }
+
+    const keyAt = async (i) => {
+      const t = await readRange(i * ROW, i * ROW + ROW - 1);
+      return t.length >= 6 ? Number(t.slice(0, 6)) : NaN;
+    };
+
+    let low = 0;
+    let high = bounds.rows - 1;
+    const span = bounds.maxKey - bounds.minKey;
+    let here = Math.max(0, Math.min(high,
+      Math.round(((want - bounds.minKey) / span) * (bounds.rows - 1))));
+    let hereKey = await keyAt(here);
+    for (let step = 0; step < 12 && hereKey !== want; step++) {
+      if (!Number.isFinite(hereKey)) break;
+      if (hereKey < want) {
+        low = here + 1;
+        if (low > high) break;
+      } else {
+        high = here - 1;
+        if (high < low) break;
+      }
+      here = Math.floor((low + high) / 2);
+      hereKey = await keyAt(here);
+    }
+    if (hereKey !== want) {
+      this._editionRowCache[ck] = null;
+      return null;
+    }
+    const rec = await readRange(here * ROW, here * ROW + ROW - 1);
+    const s = Number(rec.slice(6, 14));
+    const e = Number(rec.slice(14, 22));
+    const out = (Number.isFinite(s) && Number.isFinite(e) && e > s)
+      ? { n: String(hadithNumber), s, e }
+      : null;
+    this._editionRowCache[ck] = out;
+    return out;
+  },
+
   findIndexEntry(index, hadithNumber, dsPrefix = 'fawaz') {
     if (!Array.isArray(index) || !index.length) return null;
     const want = String(hadithNumber);
@@ -641,8 +729,13 @@ const HadeethAPI = {
     try {
       const fileId = `${langCode}-${bookId}`;
       if (!(await this.editionExists(langCode, bookId))) return null;
-      const idx = await this.fetchNdjsonIndex('editions', fileId);
-      const entry = this.findIndexEntry(idx, hadithNumber, 'fawaz');
+      // Fixed-width row first: one 23-byte Range read instead of a whole index.
+      // The JSON index stays as a fallback for books without a row table.
+      let entry = await this.fetchEditionRow(langCode, bookId, hadithNumber);
+      if (!entry) {
+        const idx = await this.fetchNdjsonIndex('editions', fileId);
+        entry = this.findIndexEntry(idx, hadithNumber, 'fawaz');
+      }
       if (entry) {
         let rows;
         try {
