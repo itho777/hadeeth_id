@@ -405,16 +405,40 @@ class HadeethRepository {
   /// different narration.
   final Map<String, Map<String, String>> _lidwaToFawaz = {};
 
+  /// Public view of the lidwa -> fawaz numbering map, for tests and diagnostics.
+  /// A silently empty map is the failure mode that shows the wrong narration.
+  Future<Map<String, String>> lidwaToFawaz(String bookId) => _lidwaToFawazFor(bookId);
+
+  /// Map LIDWA hadith numbers to FAWAZ numbers, per book.
+  ///
+  /// Edition files at `editions/{lang}-{book}.ndjson` are keyed by FAWAZ
+  /// numbering while the app addresses rows by LIDWA numbering, so every
+  /// edition lookup must translate first. The translation lives in
+  /// `links/{book}.ndjson`, one row per FAWAZ number:
+  ///     k = fawaz number, v = {fawaz_id, ahmedbaset_id, lidwa_id}
+  /// so the map is built as lidwa_id -> k.
+  ///
+  /// This previously read `links/cross_links.ndjson`, which only carries ten
+  /// small books and no bukhari/muslim, so the map came back empty and every
+  /// lookup silently fell through to identity numbering. For Bukhari that is
+  /// off by one: lidwa 8 is fawaz 9, and identity returns fawaz 8 — a
+  /// different narration (the "five pillars" hadith instead of "sixty
+  /// branches"). A miss here does not fail loudly, it shows the wrong text,
+  /// which is why it survived earlier checks.
   Future<Map<String, String>> _lidwaToFawazFor(String bookId) async {
     final cached = _lidwaToFawaz[bookId];
     if (cached != null) return cached;
     final map = <String, String>{};
-    final rows = await _crossLinks(bookId);
+    final rows = await remote
+        .fetchNdjson('links/$bookId.ndjson')
+        .catchError((_) => <Map<String, dynamic>>[]);
     for (final row in rows) {
       final v = row['v'];
       if (v is! Map) continue;
+      // `k` IS the fawaz number; fawaz_id repeats it. Fall back to fawaz_id
+      // only when a file omits `k`.
+      final fawaz = row['k'] ?? v['fawaz_id'];
       final lidwa = v['lidwa_id'];
-      final fawaz = v['fawaz_id'] ?? row['k'];
       if (lidwa == null || fawaz == null) continue;
       final lidwaIds = lidwa is List ? lidwa : [lidwa];
       for (final id in lidwaIds) {
