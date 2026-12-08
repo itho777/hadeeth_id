@@ -1250,7 +1250,26 @@ async function loadHadithDetail() {
   // forbidden. The lookup is byte-ranged, so this costs a few hundred bytes.
   if (data) {
     try {
-      const members = await window.HadeethAPI.getMatanMembers(bookId, hadithId);
+      // Two feeds, one target list: the matan cluster (text-verified) and the
+      // v6 Update package (origin-tagged). Dedupe before fetching.
+      const memberPairs = await window.HadeethAPI.getMatanMembers(bookId, hadithId);
+      const updatePairs = await window.HadeethAPI.getUpdateLinks(bookId, hadithId)
+        .catch(() => []);
+      const seen = new Set();
+      const members = [];
+      for (const pair of memberPairs) {
+        if (!Array.isArray(pair) || pair.length < 2) continue;
+        const k = `${pair[0]}|${pair[1]}`;
+        if (seen.has(k)) continue;
+        seen.add(k);
+        members.push(pair);
+      }
+      for (const target of updatePairs) {
+        const k = `${target.book}|${target.n}`;
+        if (seen.has(k)) continue;
+        seen.add(k);
+        members.push([target.book, target.n]);
+      }
       for (const member of members) {
         const memberBook = member[0];
         const memberNumber = member[1];

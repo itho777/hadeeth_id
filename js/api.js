@@ -1211,6 +1211,43 @@ const HadeethAPI = {
     return members.filter((pair) => Array.isArray(pair) && pair.length >= 2);
   },
 
+  /**
+   * Cross-book targets for one hadith from the v6 Update links package.
+   *
+   * `links/update_v6/{book}_index.ndjson` holds {"n","s","e"} per hadith and the
+   * body is read only for the requested row. Each target is
+   * [dataset, hadith_number, origin]; origin is kept because the same number
+   * exists in more than one edition, so a bare "bukhari 52" is ambiguous.
+   * Returns [{book, n, origin}, ...] or [] when the hadith has no links.
+   */
+  async getUpdateLinks(bookId, hadithNumber) {
+    if (!this.updateIndexCache) this.updateIndexCache = {};
+    const key = String(bookId);
+    if (!Object.prototype.hasOwnProperty.call(this.updateIndexCache, key)) {
+      const res = await this._get(
+        `links/update_v6/${encodeURIComponent(bookId)}_index.ndjson`, {}, 20000,
+      );
+      this.updateIndexCache[key] = res ? parseNdjson(await res.text()) : null;
+    }
+    const index = this.updateIndexCache[key];
+    if (!Array.isArray(index)) return [];
+    const want = String(hadithNumber);
+    const entry = index.find((row) => String(row.n) === want);
+    if (!entry || entry.s === undefined || entry.e === undefined) return [];
+    const body = await this._get(
+      `links/update_v6/${encodeURIComponent(bookId)}.ndjson`,
+      { headers: { Range: `bytes=${entry.s}-${entry.e}` } },
+      20000,
+    );
+    if (!body) return [];
+    const rows = parseNdjson(await body.text());
+    const targets = rows.length ? rows[0].t : null;
+    if (!Array.isArray(targets)) return [];
+    return targets
+      .filter((t) => Array.isArray(t) && t.length >= 2)
+      .map((t) => ({ book: String(t[0]), n: String(t[1]), origin: t.length >= 3 ? String(t[2]) : '' }));
+  },
+
   /** Fetch a link map for one book from links/<book>.ndjson on R2. */
   async getLinks(bookId) {
     if (!this.linksCache) this.linksCache = {};
