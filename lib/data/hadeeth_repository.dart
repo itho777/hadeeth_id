@@ -242,11 +242,17 @@ class HadeethRepository {
       "ben": "ben",
       "tam": "tam",
     };
+    // Nine edition indexes are independent; probe them together instead of
+    // spending nine sequential round trips before the page can render.
     final found = <String, String>{};
-    for (final entry in languages.entries) {
-      final text = await _editionText(entry.key, row.bookId, row.number);
-      if (text.isEmpty) continue;
-      found[entry.value] = text;
+    final probes = await Future.wait([
+      for (final entry in languages.entries)
+        _editionText(entry.key, row.bookId, row.number)
+            .then((text) => MapEntry(entry.value, text)),
+    ]);
+    for (final probe in probes) {
+      if (probe.value.isEmpty) continue;
+      found[probe.key] = probe.value;
     }
     _editionCache[cacheKey] = found;
     if (found.isEmpty) return row;
