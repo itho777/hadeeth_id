@@ -758,14 +758,90 @@ class HadeethRepository {
     return _rawis!;
   }
 
-  Future<Rawi?> rawi(String id) async {
-    if (_rawiById == null) await rawis();
-    return _rawiById?[id];
+  /// Byte-range index of `rawis/rawis.ndjson`, read once and kept.
+  Future<Map<String, Map<String, dynamic>>>? _rawiIndexCache;
+
+  Future<Map<String, Map<String, dynamic>>> _rawiIndex() async {
+    final cached = _rawiIndexCache;
+    if (cached != null) return cached;
+    final future = remote.fetchNdjson('rawis/rawis_index.ndjson').then((rows) {
+      final map = <String, Map<String, dynamic>>{};
+      for (final row in rows) {
+        final id = '${row["id"] ?? ""}';
+        if (id.isEmpty) continue;
+        map[id] = row;
+      }
+      return map;
+    });
+    _rawiIndexCache = future;
+    return future;
   }
 
+  Future<Rawi?> rawi(String id) async {
+    if (_rawiById != null && _rawiById!.containsKey(id)) return _rawiById![id];
+    final resolved = await rawisByIds([id]);
+    return resolved[id];
+  }
+
+  /// Resolve narrator ids with Range reads instead of the whole registry.
+  ///
+  /// Narrators already loaded by `rawis()` are answered from memory; the rest
+  /// come from `rawis/rawis.ndjson` by byte range, merging neighbouring rows
+  /// into one request.
   Future<Map<String, Rawi>> rawisByIds(Iterable<String> ids) async {
-    if (_rawiById == null) await rawis();
-    return {for (final id in ids) if (_rawiById!.containsKey(id)) id: _rawiById![id]!};
+    final wanted = ids.map((e) => e.toString()).where((e) => e.isNotEmpty).toSet();
+    if (wanted.isEmpty) return const {};
+
+    final out = <String, Rawi>{};
+    final pending = <String>{};
+    for (final id in wanted) {
+      final known = _rawiById?[id];
+      if (known != null) {
+        out[id] = known;
+      } else {
+        pending.add(id);
+      }
+    }
+    if (pending.isEmpty) return out;
+
+    final index = await _rawiIndex();
+    final ranges = <List<int>>[];
+    final rangeOwners = <List<String>>[];
+    final ordered = <(int, int, String)>[];
+    for (final id in pending) {
+      final entry = index[id];
+      if (entry == null) continue;
+      final start = (entry["s"] as num?)?.toInt();
+      final end = (entry["e"] as num?)?.toInt();
+      if (start == null || end == null || end < start) continue;
+      ordered.add((start, end, id));
+    }
+    ordered.sort((a, b) => a.$1.compareTo(b.$1));
+
+    // Merge rows that sit next to each other so a sanad chain is one request.
+    const maxGap = 512;
+    for (final (start, end, id) in ordered) {
+      if (ranges.isNotEmpty && start - ranges.last[1] <= maxGap) {
+        ranges.last[1] = end;
+        rangeOwners.last.add(id);
+      } else {
+        ranges.add([start, end]);
+        rangeOwners.add([id]);
+      }
+    }
+
+    for (var i = 0; i < ranges.length; i++) {
+      final text = await remote
+          .fetchRange('rawis/rawis.ndjson', ranges[i][0], ranges[i][1])
+          .catchError((_) => '');
+      if (text.isEmpty) continue;
+      for (final row in parseNdjson(text).whereType<Map>()) {
+        final rawi = Rawi.fromJson(row.cast<String, dynamic>());
+        if (rawi.id.isEmpty) continue;
+        out[rawi.id] = rawi;
+      }
+    }
+    return out;
   }
 
   /// Hadith-of-the-Day pin. Supabase `hotd_overrides` is the admin source of
