@@ -1245,25 +1245,27 @@ async function loadHadithDetail() {
   // Fetch from unified reciprocal API
   const data = await window.HadeethAPI.getHadith(bookId, hadithId, dsPrefix);
 
-  // Borrow missing metadata only from members of the v5 exact Arabic matan cluster.
-  // Each member is addressed by its own book and number; number-only joins are forbidden.
+  // Borrow missing metadata only from members of the v6 Arabic matan cluster.
+  // Each member is addressed by its own book and number; number-only joins are
+  // forbidden. The lookup is byte-ranged, so this costs a few hundred bytes.
   if (data) {
     try {
-      const clusters = await window.HadeethAPI.getMatanMap(bookId);
-      const members = Object.values(clusters || {}).find(list =>
-        list.some(m => m.b === bookId && String(m.n) === String(hadithId))
-      ) || [];
+      const members = await window.HadeethAPI.getMatanMembers(bookId, hadithId);
       for (const member of members) {
-        if (member.b === bookId && String(member.n) === String(hadithId)) continue;
-        if (member.o === 'fawaz') continue;
+        const memberBook = member[0];
+        const memberNumber = member[1];
+        if (!memberBook || memberNumber === undefined) continue;
+        if (memberBook === bookId && String(memberNumber) === String(hadithId)) continue;
+        // fawaz_* is the same collection in another edition, never a metadata source.
+        if (String(memberBook).startsWith('fawaz_')) continue;
         if ((!Array.isArray(data.rawis) || !data.rawis.length) && !data._mapRawisTried) {
           data._mapRawisTried = true;
-          const candidate = await window.HadeethAPI.getHadith(member.b, member.n, 'lidwa');
+          const candidate = await window.HadeethAPI.getHadith(memberBook, memberNumber, 'lidwa');
           if (candidate && candidate.rawis && candidate.rawis.length) data.rawis = candidate.rawis;
         }
         if ((!data.grade && !(data.gradings && data.gradings.length)) && !data._mapGradeTried) {
           data._mapGradeTried = true;
-          const candidate = await window.HadeethAPI.getHadith(member.b, member.n, 'lidwa');
+          const candidate = await window.HadeethAPI.getHadith(memberBook, memberNumber, 'lidwa');
           if (candidate && (candidate.grade || (candidate.gradings && candidate.gradings.length))) {
             data.grade = candidate.grade || candidate.gradings[0].grade;
             data.gradings = candidate.gradings || [];
@@ -1272,7 +1274,7 @@ async function loadHadithDetail() {
         if ((data.rawis && data.rawis.length) && (data.grade || (data.gradings && data.gradings.length))) break;
       }
     } catch (e) {
-      console.warn('Exact matan-map metadata fallback unavailable:', e);
+      console.warn('v6 matan-map metadata fallback unavailable:', e);
     }
   }
 

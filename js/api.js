@@ -1179,17 +1179,36 @@ const HadeethAPI = {
     return out;
   },
 
-  /** Fetch v5 exact Arabic matan clusters for one book from R2. */
-  async getMatanMap(bookId) {
-    if (!this.matanMapCache) this.matanMapCache = {};
-    if (Object.prototype.hasOwnProperty.call(this.matanMapCache, bookId)) return this.matanMapCache[bookId];
-    const res = await this._get(`links/matan_v5/${encodeURIComponent(bookId)}.ndjson`, {}, 20000);
-    if (!res) return null;
-    const rows = parseNdjson(await res.text());
-    const map = {};
-    for (const row of rows) if (row && row.n !== undefined) map[String(row.n)] = row.m || [];
-    this.matanMapCache[bookId] = map;
-    return map;
+  /**
+   * Matan-map-v6 cluster members for one hadith, read by byte range.
+   *
+   * `links/matan_v6/{book}_index.ndjson` holds {"n","s","e"} per hadith and the
+   * body at `links/matan_v6/{book}.ndjson` is read only for the requested row,
+   * so opening a hadith costs a few hundred bytes instead of the whole map.
+   * Returns [[book, number], ...] or [] when the hadith has no cluster.
+   */
+  async getMatanMembers(bookId, hadithNumber) {
+    if (!this.matanIndexCache) this.matanIndexCache = {};
+    const key = String(bookId);
+    if (!Object.prototype.hasOwnProperty.call(this.matanIndexCache, key)) {
+      const res = await this._get(`links/matan_v6/${encodeURIComponent(bookId)}_index.ndjson`, {}, 20000);
+      this.matanIndexCache[key] = res ? parseNdjson(await res.text()) : null;
+    }
+    const index = this.matanIndexCache[key];
+    if (!Array.isArray(index)) return [];
+    const want = String(hadithNumber);
+    const entry = index.find((row) => String(row.n) === want);
+    if (!entry || entry.s === undefined || entry.e === undefined) return [];
+    const body = await this._get(
+      `links/matan_v6/${encodeURIComponent(bookId)}.ndjson`,
+      { headers: { Range: `bytes=${entry.s}-${entry.e}` } },
+      20000,
+    );
+    if (!body) return [];
+    const rows = parseNdjson(await body.text());
+    const members = rows.length ? rows[0].m : null;
+    if (!Array.isArray(members)) return [];
+    return members.filter((pair) => Array.isArray(pair) && pair.length >= 2);
   },
 
   /** Fetch a link map for one book from links/<book>.ndjson on R2. */
