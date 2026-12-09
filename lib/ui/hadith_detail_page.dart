@@ -9,6 +9,7 @@ import '../models.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import 'export_page.dart';
+import 'chapters_page.dart';
 import 'sanad_page.dart';
 import 'syarah_page.dart';
 import 'widgets.dart';
@@ -43,6 +44,14 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
   String _transTab = 'id';
   String? _editionKey;
 
+  /// Which numbering the page is presenting. `lidwa` is the default; `fawaz` is
+  /// opt-in and only offered when the row carries a lidwa id (i.e. the book has
+  /// two complete numberings). When the alternate number cannot be located, the
+  /// page sends the reader to the book's chapters instead of guessing.
+  String _numbering = 'lidwa';
+  AlternateNumbering? _alternate;
+  bool _numberingBusy = false;
+
   @override
   void initState() {
     super.initState();
@@ -57,6 +66,7 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
     });
     final repo = context.read<HadeethRepository>();
     final state = context.read<AppState>();
+    _alternate = null;
     try {
       final book = await repo.book(widget.bookId);
       final h = await repo.getHadith(widget.bookId, widget.number);
@@ -92,6 +102,18 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
         _transTab = state.translationMode == 'en' ? 'en' : 'id';
       });
       state.recordRead(widget.bookId, _bookTitle, h.number, chapterTitle);
+      // Resolve the other numbering so the switcher can label itself honestly.
+      // Missing here means the row has no counterpart; the control then points
+      // at the book's chapters instead of inventing a number.
+      if (h.hasAlternateNumbering) {
+        final alt = await repo.alternateNumbering(
+          widget.bookId,
+          h.number,
+          toFawaz: true,
+        );
+        if (!mounted) return;
+        setState(() => _alternate = alt);
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -99,6 +121,65 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
         _error = e.toString();
       });
     }
+  }
+
+  /// Switch the presented numbering, keeping the reader on the same hadith.
+  ///
+  /// When the counterpart exists, reload the page at its number so every field
+  /// (matn, sanad, samples, neighbours) belongs to one numbering. When it does
+  /// not, go to the book's chapters so the reader can find it there rather than
+  /// silently landing on a different hadith.
+  Future<void> _switchNumbering(String target) async {
+    if (_numberingBusy) return;
+    final h = _hadith;
+    if (h == null) return;
+    final repo = context.read<HadeethRepository>();
+    final state = context.read<AppState>();
+
+    if (target == 'lidwa') {
+      setState(() => _numbering = 'lidwa');
+      return;
+    }
+    if (target == 'fawaz') {
+      final alt = _alternate;
+      if (alt == null || alt.number.isEmpty) {
+        await _goToChapters(state);
+        return;
+      }
+      setState(() => _numberingBusy = true);
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (_) => HadithDetailPage(
+            bookId: widget.bookId,
+            number: alt.number,
+            bookTitle: _bookTitle,
+          ),
+        ),
+      );
+      return;
+    }
+  }
+
+  /// The alternate numbering is unavailable for this hadith: send the reader to
+  /// the book's chapters rather than guessing a number.
+  Future<void> _goToChapters(AppState state) async {
+    final repo = context.read<HadeethRepository>();
+    final book = await repo.book(widget.bookId);
+    if (!mounted) return;
+    if (book == null) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(t(
+          'This hadith has no matching number in the other edition. Pick it from the book instead.',
+          'Hadis ini tidak punya nomor padanan di edisi lain. Pilih dari kitabnya.',
+          state.lang,
+        )),
+      ),
+    );
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => ChaptersPage(book: book)),
+    );
   }
 
   void _open(String number) {
@@ -173,6 +254,10 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
                       padding: const EdgeInsets.fromLTRB(16, 14, 16, 120),
                       children: [
                         _metaRow(context, _hadith!, lang),
+                        if (_hadith!.hasAlternateNumbering) ...[
+                          const SizedBox(height: 8),
+                          _numberingSwitch(context, _hadith!, lang),
+                        ],
                         if (_hadith!.sourceNote.isNotEmpty) ...[
                           const SizedBox(height: 8),
                           _sourceNote(context, _hadith!, lang),
@@ -196,6 +281,59 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
       bottomNavigationBar: _hadith == null
           ? null
           : _bottomBar(context, _hadith!, state, lang),
+    );
+  }
+
+  /// Choose which numbering the page presents.
+  ///
+  /// Only rendered when the book has a second complete numbering, so the control
+  /// never appears as a dead option. Selecting it moves the reader to the same
+  /// hadith under the other numbering, and falls back to the book's chapters
+  /// when no counterpart exists.
+  Widget _numberingSwitch(BuildContext context, Hadith h, String lang) {
+    final p = context.p;
+    final alt = _alternate;
+    final options = <(String, String, String)>[
+      ('lidwa', 'Lidwa', '${h.lidwaIds.isEmpty ? h.number : h.lidwaIds.first}'),
+      if (alt != null) ('fawaz', 'International', alt.number),
+    ];
+    // A single option means there is nothing to switch to; render nothing.
+    if (options.length < 2) return const SizedBox.shrink();
+    return Row(
+      children: [
+        Icon(Icons.numbers_rounded, size: 13, color: p.textMuted),
+        const SizedBox(width: 5),
+        Text(
+          t('Numbering', 'Penomoran', lang),
+          style: HText.labelSm.copyWith(color: p.textMuted, fontSize: 9),
+        ),
+        const SizedBox(width: 8),
+        for (final (key, label, number) in options) ...[
+          GestureDetector(
+            onTap: _numberingBusy ? null : () => _switchNumbering(key),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+              margin: const EdgeInsets.only(right: 6),
+              decoration: BoxDecoration(
+                color: _numbering == key
+                    ? p.emerald.withValues(alpha: 0.15)
+                    : p.surfaceLow,
+                borderRadius: BorderRadius.circular(7),
+                border: Border.all(
+                  color: _numbering == key ? p.emerald : p.border,
+                ),
+              ),
+              child: Text(
+                '$label #$number',
+                style: HText.labelSm.copyWith(
+                  fontSize: 9,
+                  color: _numbering == key ? p.emerald : p.textSecondary,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
     );
   }
 

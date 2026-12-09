@@ -50,6 +50,15 @@ class IndexEntry {
 /// Reader repository. Everything resolves against the same R2 contract the web
 /// app uses (`api/<book>_index.ndjson` + byte ranges into `api/<book>.ndjson`),
 /// with the local offline mirror taking precedence when a book is downloaded.
+/// A hadith number expressed in another numbering system.
+class AlternateNumbering {
+  const AlternateNumbering({required this.label, required this.number});
+
+  /// `lidwa` or `fawaz`.
+  final String label;
+  final String number;
+}
+
 /// A translation fetched from an edition file, with the number it was served
 /// under. Edition bodies use FAWAZ numbering, which can differ from the row's
 /// own (LIDWA) number, so the number is kept for provenance.
@@ -224,6 +233,11 @@ class HadeethRepository {
       if (linkedRows.isEmpty) {
         merged = _mergeLinkedCandidates(native, await _crossLinkedCandidates(native));
       }
+      // Pool the translations the linked rows bring with them. Fawaz carries
+      // languages the native row may never have (Riyad has none of its own
+      // edition files; 1,091 of its rows link to books that do). Dropped when
+      // identical to what the page already shows.
+      merged = _poolLinkedTranslations(merged, linkedRows);
     }
 
     if (withEditions && (needsEditions || needsText)) {
@@ -285,6 +299,42 @@ class HadeethRepository {
     _editionNumberCache[cacheKey] = foundNumbers;
     if (found.isEmpty) return row;
     return _attachEditions(row, found, foundNumbers);
+  }
+
+  /// Pull each linked row's translations into this row's pool, tagged with the
+  /// book they came from, so "linked data" is not limited to what one dataset
+  /// ships. Only languages the native row lacks (or texts that differ) are kept;
+  /// identical texts are not duplicated under a second label.
+  Hadith _poolLinkedTranslations(Hadith row, List<Hadith> linkedRows) {
+    if (linkedRows.isEmpty) return row;
+    final pooled = <String, List<Map<String, String>>>{
+      for (final e in row.otherTexts.entries)
+        e.key: List<Map<String, String>>.from(e.value),
+    };
+    var changed = false;
+    for (final linked in linkedRows) {
+      linked.otherTexts.forEach((lang, list) {
+        for (final entry in list) {
+          final text = (entry['text'] ?? '').trim();
+          if (text.isEmpty) continue;
+          final bucket = pooled[lang] ?? const <Map<String, String>>[];
+          if (bucket.any((e) => (e['text'] ?? '').trim() == text)) continue;
+          pooled[lang] = [
+            ...bucket,
+            {
+              "source": 'cluster:${linked.bookId}',
+              "text": text,
+              "edition": "fawazahmed0",
+              "origin": "linked",
+              "via": '${linked.bookId}:${linked.number}',
+            },
+          ];
+          changed = true;
+        }
+      });
+    }
+    if (!changed) return row;
+    return row.copyWith(otherTexts: pooled);
   }
 
   Hadith _attachEditions(
@@ -432,6 +482,54 @@ class HadeethRepository {
   /// different narration.
   final Map<String, Map<String, String>> _lidwaToFawaz = {};
   final Map<String, Map<String, String>> _editionNumberCache = {};
+
+  /// The same hadith expressed in the other numbering system, if it exists.
+  ///
+  /// `links/{book}.ndjson` is a complete fawaz<->lidwa map, so switching
+  /// numbering is a table read, not a search. Coverage is not total (Bukhari
+  /// maps 6,735 of 7,008 Lidwa rows), so this returns null when the row has no
+  /// counterpart — the caller must then fall back to the book page rather than
+  /// guess a number.
+  Future<AlternateNumbering?> alternateNumbering(
+    String bookId,
+    String number, {
+    required bool toFawaz,
+  }) async {
+    final rows = await remote
+        .fetchNdjson('links/$bookId.ndjson')
+        .catchError((_) => <Map<String, dynamic>>[]);
+    if (rows.isEmpty) return null;
+
+    if (toFawaz) {
+      // lidwa -> fawaz: find the row whose lidwa_id is this number.
+      for (final row in rows) {
+        final v = row['v'];
+        if (v is! Map) continue;
+        final lidwa = v['lidwa_id'];
+        final ids = lidwa is List ? lidwa : (lidwa == null ? const [] : [lidwa]);
+        if (!ids.any((x) => '${x}'.trim() == number.trim())) continue;
+        final fawaz = '${row['k'] ?? v['fawaz_id'] ?? ''}'.trim();
+        if (fawaz.isEmpty || fawaz == 'null') continue;
+        return AlternateNumbering(label: 'fawaz', number: fawaz);
+      }
+      return null;
+    }
+
+    // fawaz -> lidwa: the row keyed by this fawaz number.
+    for (final row in rows) {
+      if ('${row['k']}'.trim() != number.trim()) continue;
+      final v = row['v'];
+      if (v is! Map) continue;
+      final lidwa = v['lidwa_id'];
+      final ids = (lidwa is List ? lidwa : (lidwa == null ? const [] : [lidwa]))
+          .map((x) => '${x}'.trim())
+          .where((x) => x.isNotEmpty && x != 'null')
+          .toList();
+      if (ids.isEmpty) return null;
+      return AlternateNumbering(label: 'lidwa', number: ids.first);
+    }
+    return null;
+  }
 
   /// Public view of the lidwa -> fawaz numbering map, for tests and diagnostics.
   /// A silently empty map is the failure mode that shows the wrong narration.

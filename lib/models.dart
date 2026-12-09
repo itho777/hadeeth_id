@@ -317,6 +317,14 @@ class Hadith {
 
   String get key => '$bookId:$number';
 
+  /// This book has a second, complete numbering (fawaz) to switch to.
+  ///
+  /// Only books with a Lidwa build carry `lidwa_id`; the single-source books
+  /// have empty lists, so a numbering switcher there would be dead control —
+  /// the UI must not offer it where there is nothing to switch to.
+  bool get hasAlternateNumbering =>
+      lidwaIds.any((e) => e.trim().isNotEmpty);
+
   String translation(String lang) {
     if (lang == 'id') return textId.isNotEmpty ? textId : textEn;
     return textEn.isNotEmpty ? textEn : textId;
