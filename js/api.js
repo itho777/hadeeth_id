@@ -1341,6 +1341,44 @@ const HadeethAPI = {
       .map((t) => ({ book: String(t[0]), n: String(t[1]), origin: t.length >= 3 ? String(t[2]) : '' }));
   },
 
+  /**
+   * The same hadith in another numbering, or null when it has no counterpart.
+   *
+   * `links/{book}.ndjson` is a complete fawaz<->lidwa map, so translating a
+   * number is a table read rather than a search. Coverage is not total
+   * (Bukhari maps 6,735 of 7,008), so a miss must send the reader to the book
+   * page instead of silently showing a different hadith under the same number.
+   */
+  async translateNumber(bookId, number, from, to) {
+    if (from === to) return String(number);
+    const res = await this._get(`links/${encodeURIComponent(bookId)}.ndjson`, {}, 20000);
+    if (!res) return null;
+    const rows = parseNdjson(await res.text());
+    const want = String(number).trim();
+    if (from === 'lidwa' && to === 'fawaz') {
+      for (const row of rows) {
+        const v = row && row.v;
+        if (!v) continue;
+        const lidwa = Array.isArray(v.lidwa_id) ? v.lidwa_id : (v.lidwa_id == null ? [] : [v.lidwa_id]);
+        if (!lidwa.some(x => String(x).trim() === want)) continue;
+        const fawaz = row.k != null ? String(row.k) : (v.fawaz_id != null ? String(v.fawaz_id) : '');
+        if (fawaz && fawaz !== 'null') return fawaz;
+      }
+      return null;
+    }
+    if (from === 'fawaz' && to === 'lidwa') {
+      for (const row of rows) {
+        if (!row || String(row.k).trim() !== want) continue;
+        const v = row.v || {};
+        const lidwa = Array.isArray(v.lidwa_id) ? v.lidwa_id : (v.lidwa_id == null ? [] : [v.lidwa_id]);
+        const first = lidwa.map(x => String(x).trim()).find(x => x && x !== 'null');
+        return first || null;
+      }
+      return null;
+    }
+    return null;
+  },
+
   /** Fetch a link map for one book from links/<book>.ndjson on R2. */
   async getLinks(bookId) {
     if (!this.linksCache) this.linksCache = {};

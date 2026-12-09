@@ -361,9 +361,53 @@ function resolveDataset(bookId, requested) {
  * (prevents the URL-baked param from overriding the user's explicit choice).
  * @param {string} datasetId - 'primary' | 'native_ahmedbaset' | 'native_lidwa'
  */
-window.__switchDataset = function(datasetId) {
+/**
+ * Switch dataset AND keep the reader on the same hadith.
+ *
+ * `dataset` also selects a numbering (lidwa vs fawaz), and the two number the
+ * same collection differently — Bukhari lidwa 8 is fawaz 9. Reloading with the
+ * same number therefore showed a DIFFERENT narration. So translate the number
+ * first; when the hadith has no counterpart in the target numbering, go to the
+ * book's chapter list instead of landing on the wrong hadith.
+ */
+window.__switchDataset = async function(datasetId) {
+  const params = new URLSearchParams(location.search);
+  const bookId = (params.get('book') || '').toLowerCase();
+  const hadithId = params.get('id');
+
+  const from = (function() {
+    const cur = localStorage.getItem('dataset_version') || '';
+    if (cur === 'native_lidwa') return 'lidwa';
+    return 'fawaz';
+  })();
+  const to = datasetId === 'native_lidwa' ? 'lidwa' : 'fawaz';
+
+  const bookUrl = bookId ? `kitab.html?book=${encodeURIComponent(bookId)}` : 'books.html';
+
+  if (bookId && hadithId && from !== to) {
+    let translated = null;
+    try {
+      translated = await window.HadeethAPI.translateNumber(bookId, hadithId, from, to);
+    } catch (err) {
+      console.warn('numbering translation failed', err);
+    }
+    if (!translated) {
+      localStorage.setItem('dataset_version', datasetId);
+      alert(window.LangSystem && window.LangSystem.isIdMode()
+        ? 'Hadis ini tidak punya nomor padanan di penomoran lain. Silakan pilih dari daftar bab kitab.'
+        : 'This hadith has no matching number in the other numbering. Please pick it from the book\'s chapters.');
+      location.href = bookUrl;
+      return;
+    }
+    localStorage.setItem('dataset_version', datasetId);
+    const next = new URL(location.href);
+    next.searchParams.set('id', translated);
+    next.searchParams.set('dataset', datasetId);
+    location.href = next.toString();
+    return;
+  }
+
   localStorage.setItem('dataset_version', datasetId);
-  // Remove ?dataset param from URL so localStorage wins on reload
   const url = new URL(location.href);
   url.searchParams.delete('dataset');
   location.href = url.toString();
@@ -383,7 +427,9 @@ function renderDatasetBanner(bookId, containerId, forceDataset) {
 
   const dsConfig = BOOK_DATASETS[bookId];
   if (!dsConfig || dsConfig.length <= 1) {
-    // No switcher needed for books with only one dataset
+    // No switcher needed for books with only one dataset. Books outside the
+    // Lidwa build have no second numbering at all, so offering one would be a
+    // dead control.
     el.style.display = 'none';
     return;
   }
@@ -1530,6 +1576,40 @@ async function loadHadithDetail() {
       });
   }
   
+  // Books with no edition files of their own still link to books that have
+  // them: 1,091 of Riyad's 1,896 rows reach a book with translations. Offer
+  // those, addressed at the member's own number, so the data is not wasted.
+  const coreEditionBooks = ['bukhari', 'muslim', 'abudawud', 'tirmidhi', 'nasai', 'ibnmajah', 'malik'];
+  if (!fawazEditions[bookId] && editionCatalog && editionCatalog.length) {
+    try {
+      const targets = await window.HadeethAPI.getUpdateLinks(bookId, hadithId);
+      const seenLang = new Set();
+      for (const target of targets) {
+        const memberBook = String(target.book || '');
+        if (!coreEditionBooks.includes(memberBook)) continue;
+        for (const ed of editionCatalog) {
+          if (ed.book !== memberBook) continue;
+          if (ed.lang === 'ara') continue;
+          const key = `${ed.lang}`;
+          if (seenLang.has(key)) continue;
+          seenLang.add(key);
+          translationOptions.push({
+            id: `fawaz-${ed.lang}-${ed.book}`,
+            label: `${ed.lang.toUpperCase()} - Fawazahmed0 (via ${memberBook} #${target.n})`,
+            lang: ed.lang,
+            source: 'fawaz',
+            hid: String(target.n),
+            viaBook: memberBook,
+            viaNumber: String(target.n),
+            file: `${baseUrl}/editions/${ed.lang}-${ed.book}.ndjson`
+          });
+        }
+      }
+    } catch (err) {
+      console.warn('linked edition pool unavailable', err);
+    }
+  }
+
   // Inject Lidwa translation — only for books where Lidwa data is known to exist
   const lidwaBooks = ['bukhari', 'muslim', 'tirmidhi', 'abudawud', 'nasai', 'ibnmajah', 'malik', 'ahmad', 'darimi', 'riyad', 'nawawi', 'syafii'];
   const hasLidwaSource = lidwaBooks.includes(bookId);
