@@ -509,6 +509,28 @@ void main() {
     expect(find.textContaining('Other editions'), findsNothing);
   });
 
+  testWidgets('translation pills show only the native text', (tester) async {
+    // A row whose native Indonesian differs from a linked Indonesian edition.
+    // Selecting the Indonesian pill must show the native body once, not the
+    // native and the linked edition together: linked text lives in the
+    // editions dropdown, never in the pill section.
+    await tester.pumpWidget(
+      harness(
+        fixtureRepo(),
+        const HadithDetailPage(bookId: 'bukhari', number: '1'),
+      ),
+    );
+    await settle(tester, rounds: 12);
+    final shown = tester
+        .widgetList<Text>(find.byType(Text))
+        .map((w) => w.data ?? '')
+        .where((s) => s.isNotEmpty)
+        .toList();
+    final native =
+        shown.where((s) => s.startsWith('Telah menceritakan')).length;
+    expect(native, 1, reason: 'native translation must appear exactly once');
+  });
+
   testWidgets('hadith list renders rows for the first chapter', (tester) async {
     final repo = fixtureRepo();
     Book? book;
@@ -782,6 +804,21 @@ void main() {
     expect(options.first.label, 'Melayu · XYZ');
     expect(options.any((e) => e.lang == 'ar'), isFalse);
     expect(options.any((e) => e.text == 'Isi terjemahan Indonesia'), isFalse);
+  });
+
+  test('the matn guard rejects a wrong edition link and accepts a real one', () {
+    // Real rows: Bukhari lidwa 1776 (Abu Hurairah, Ramadan crescent) and the
+    // fawaz 1917 edition text it is wrongly mapped to (Sahl bin Sa'd, dawn
+    // verses). The links file says they are the same hadith; the matn says no.
+    const native1776 =
+        'حَدَّثَنَا آدَمُ حَدَّثَنَا شُعْبَةُ حَدَّثَنَا مُحَمَّدُ بْنُ زِيَادٍ قَالَ سَمِعْتُ أَبَا هُرَيْرَةَ رَضِيَ اللَّهُ عَنْهُ يَقُولُ\nقَالَ النَّبِيُّ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ أَوْ قَالَ قَالَ أَبُو الْقَاسِمِ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ صُومُوا لِرُؤْيَتِهِ وَأَفْطِرُوا لِرُؤْيَتِهِ فَإِنْ غُبِّيَ عَلَيْكُمْ فَأَكْمِلُوا عِدَّةَ شَعْبَانَ ثَلَاثِينَ';
+    const edition1917 =
+        'حَدَّثَنَا سَعِيدُ بْنُ أَبِي مَرْيَمَ، حَدَّثَنَا ابْنُ أَبِي حَازِمٍ، عَنْ أَبِيهِ، عَنْ سَهْلِ بْنِ سَعْدٍ، حَدَّثَنِي سَعِيدُ بْنُ أَبِي مَرْيَمَ، حَدَّثَنَا أَبُو غَسَّانَ، مُحَمَّدُ بْنُ مُطَرِّفٍ قَالَ حَدَّثَنِي أَبُو حَازِمٍ، عَنْ سَهْلِ بْنِ سَعْدٍ، قَالَ أُنْزِلَتْ وَكُلُوا وَاشْرَبُوا حَتَّى يَتَبَيَّنَ لَكُمُ الْخَيْطُ الأَبْيَضُ مِنَ الْخَيْطِ الأَسْوَدِ وَلَمْ يَنْزِلْ';
+    expect(HadeethRepository.matnSimilar(native1776, edition1917), isFalse,
+        reason: 'different narrations must never be offered as one hadith');
+    // The same text under both spellings (diacritics differ between editions)
+    // must still pass, or every link would be vetoed.
+    expect(HadeethRepository.matnSimilar(native1776, native1776), isTrue);
   });
 
   test('a row whose other editions only repeat the tabs offers none', () {

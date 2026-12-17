@@ -209,7 +209,13 @@ class R2Client {
     var steps = 0;
     // Interpolation lands close; a short walk finishes. Fall back to bisection
     // so a lumpy table still resolves.
-    while (hereKey != null && hereKey != wanted && steps < 12) {
+    //
+    // The cap must exceed log2(rowCount) or bisection can exhaust it before
+    // landing: Bukhari's Arabic index is 7,580 rows (a 13-step worst case) and
+    // key 19170 sits at index 1924 while the first probe lands at 1920 with a
+    // 1921..7579 bracket, so a 12-step cap returned null and silently hid the
+    // edition. Each step is one 23-byte read, so a generous cap is cheap.
+    while (hereKey != null && hereKey != wanted && steps < 40) {
       steps++;
       if (hereKey < wanted) {
         low = here + 1;

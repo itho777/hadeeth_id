@@ -415,21 +415,14 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
         : (translations.isEmpty ? 'id' : translations.keys.first);
     final editions = editionOptions(h);
 
-    // Pills list only what THIS row carries. Languages pulled in from cluster
-    // members are linked data and belong in the selector below, not beside the
-    // native translations.
-    final nativeLangs = <String>[];
-    for (final l in h.availableLanguages) {
-      if (!h.isNativeLanguage(l)) continue;
-      final text = h.primaryTranslation(l);
-      if (text != null && text.isNotEmpty) nativeLangs.add(l);
-    }
-    final linkedLangs = h.availableLanguages
-        .where((l) => !h.isNativeLanguage(l))
-        .where((l) => (h.primaryTranslation(l) ?? '').isNotEmpty)
-        .toList()
-      ..sort();
-    final primaryLangs = nativeLangs;
+    // Pills list only what THIS row itself carries: Indonesian / English.
+    // Arabic is not listed because the matn is already shown above, and
+    // languages pulled in from linked cluster members or editions belong in
+    // the linked section below, never beside the native translations.
+    final primaryLangs = <String>[
+      for (final l in const ['id', 'en'])
+        if (translations[l]?.isNotEmpty ?? false) l,
+    ];
 
     return CardSurface(
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
@@ -518,9 +511,10 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
             _translationText(
               showBoth
                   ? translations.values.join('\n\n')
-                  : (translations[active] ??
-                        h.primaryTranslation(_transTab) ??
-                        ''),
+                  // Native text only. Falling back to primaryTranslation would
+                  // pull a linked language's text into the pill section and
+                  // show two Indonesian translations at once.
+                  : (translations[active] ?? ''),
               lang,
             ),
 
@@ -529,11 +523,6 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
               h.translationsFor(_transTab).length > 1) ...[
             const SizedBox(height: 14),
             _translationSourcesCard(context, h, _transTab, lang),
-          ],
-
-          if (linkedLangs.isNotEmpty) ...[
-            const SizedBox(height: 14),
-            _linkedLanguagesCard(context, h, lang, linkedLangs),
           ],
 
           if (editions.isNotEmpty) ...[
@@ -688,64 +677,6 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
   ///
   /// Kept visually separate from the native pills so a reader can always tell
   /// which text belongs to the hadith they opened.
-  Widget _linkedLanguagesCard(
-    BuildContext context,
-    Hadith h,
-    String lang,
-    List<String> codes,
-  ) {
-    final p = context.p;
-    return CardSurface(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.link_rounded, size: 14, color: p.gold),
-              const SizedBox(width: 6),
-              Text(
-                t('LINKED TRANSLATIONS', 'TERJEMAHAN TERTAUT', lang),
-                style: HText.labelSm.copyWith(color: p.gold, fontSize: 9),
-              ),
-              const Spacer(),
-              Text(
-                '${codes.length}',
-                style: HText.labelSm.copyWith(color: p.textMuted, fontSize: 9),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            t(
-              'From cross-book members of the same Arabic matan cluster.',
-              'Dari anggota lintas-kitab dalam klaster matan Arab yang sama.',
-              lang,
-            ),
-            style: HText.labelSm.copyWith(color: p.textMuted, fontSize: 10),
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final code in codes)
-                _LanguageChip(
-                  label: _langLabel(code),
-                  selected: _transTab == code,
-                  onTap: () => setState(() => _transTab = code),
-                ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          if ((h.primaryTranslation(_transTab) ?? '').isNotEmpty &&
-              !h.isNativeLanguage(_transTab))
-            _translationText(h.primaryTranslation(_transTab) ?? '', lang),
-        ],
-      ),
-    );
-  }
-
   Widget _otherEditions(
     BuildContext context,
     Hadith h,
@@ -851,9 +782,6 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
     );
   }
 
-  /// Says, in plain words, that this text was fetched under another edition's
-  /// numbering. The old build mapped silently, and a wrong mapping then showed a
-  /// different hadith's translation with no sign anything was off.
   Widget _provenanceNotice(
     BuildContext context,
     EditionOption option,

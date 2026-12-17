@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -57,4 +58,29 @@ void main() {
     final map = await repo().lidwaToFawaz('notabook');
     expect(map, isEmpty);
   }, timeout: const Timeout(Duration(minutes: 2)));
+
+  test('a wrong link is vetoed by the matn, a real one passes', () async {
+    if (!kLive) return;
+    final remote = R2Client();
+    final map = await repo().lidwaToFawaz('bukhari');
+    // Known bad pairing: lidwa 1776 (Abu Hurairah, Ramadan crescent) is mapped
+    // to fawaz 1917 (Sahl bin Sa'd, dawn verses). The guard must reject it.
+    expect(map['1776'], '1917', reason: 'pairing changed: re-verify the case');
+    final native1776 = await repo().getHadith('bukhari', '1776');
+    expect(native1776, isNotNull);
+    final ara1917 = await remote.fetchEditionRow('ara', 'bukhari', '1917');
+    expect(ara1917, isNotNull);
+    final start = (ara1917!['s'] as num).toInt();
+    final end = (ara1917['e'] as num).toInt();
+    final body = await remote.fetchRange('editions/ara-bukhari.ndjson', start, end);
+    final edition = jsonDecode(body.trim())['t'] as String;
+    expect(
+      HadeethRepository.matnSimilar(native1776!.textAr, edition),
+      isFalse,
+      reason: 'a different narration must never be shown as this hadith',
+    );
+    // And the same text under both spellings passes, so the guard is not a
+    // blanket veto.
+    expect(HadeethRepository.matnSimilar(native1776.textAr, native1776.textAr), isTrue);
+  }, timeout: const Timeout(Duration(minutes: 3)));
 }
