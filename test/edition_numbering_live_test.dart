@@ -63,9 +63,11 @@ void main() {
     if (!kLive) return;
     final remote = R2Client();
     final map = await repo().lidwaToFawaz('bukhari');
-    // Known bad pairing: lidwa 1776 (Abu Hurairah, Ramadan crescent) is mapped
-    // to fawaz 1917 (Sahl bin Sa'd, dawn verses). The guard must reject it.
-    expect(map['1776'], '1917', reason: 'pairing changed: re-verify the case');
+    // Known bad pairing from the retired number-alignment map: lidwa 1776
+    // (Abu Hurairah, Ramadan crescent) was mapped to fawaz 1917 (Sahl bin
+    // Sa'd, dawn verses). The v6-derived map must not carry it.
+    expect(map['1776'], isNot('1917'),
+        reason: 'a matn-verified map must never pair different narrations');
     final native1776 = await repo().getHadith('bukhari', '1776');
     expect(native1776, isNotNull);
     final ara1917 = await remote.fetchEditionRow('ara', 'bukhari', '1917');

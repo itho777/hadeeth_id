@@ -476,57 +476,46 @@ class HadeethRepository {
   }
 
   /// Edition files are keyed by FAWAZ numbering while the app addresses hadith
-  /// by LIDWA numbering. `links/<book>.ndjson` maps one to the other: rows are
-  /// {k: fawaz number, v: {fawaz_id, lidwa_id, ahmedbaset_id}}. Without this
-  /// translation the app asked edition n=7 for lidwa 7 and got fawaz 7 — a
-  /// different narration.
+  /// by LIDWA numbering. The map comes from `links/numbering/<book>.ndjson`:
+  /// each row is `{k: lidwa number, v: {fawaz_id, basis}}`, built from the v6
+  /// matan clusters first and then from mutual-best Arabic matn comparison of
+  /// the rows v6 left unpaired, so a number can only translate to a row carrying
+  /// the same Arabic matn.
+  ///
+  /// This replaced `links/<book>.ndjson`, a number-alignment crosswalk whose
+  /// pairs agreed with the matn clusters on only 19.7% of Bukhari and 3.5% of
+  /// Nasa'i rows (ibn Majah 0%) — it translated into different narrations.
+  /// A miss here does not fail loudly, it shows the wrong text, so an empty
+  /// map must stay a miss, never an identity fallback.
   final Map<String, Map<String, String>> _lidwaToFawaz = {};
   final Map<String, Map<String, String>> _editionNumberCache = {};
 
   /// The same hadith expressed in the other numbering system, if it exists.
   ///
-  /// `links/{book}.ndjson` is a complete fawaz<->lidwa map, so switching
-  /// numbering is a table read, not a search. Coverage is not total (Bukhari
-  /// maps 6,735 of 7,008 Lidwa rows), so this returns null when the row has no
-  /// counterpart — the caller must then fall back to the book page rather than
-  /// guess a number.
+  /// The map is the v6 matan-cluster crosswalk (`links/v6_numbering/`), so a
+  /// counterpart is a row verified to carry the same Arabic matn. Coverage is
+  /// not total, so this returns null when the row has no counterpart — the
+  /// caller must then fall back to the book page rather than guess a number.
   Future<AlternateNumbering?> alternateNumbering(
     String bookId,
     String number, {
     required bool toFawaz,
   }) async {
-    final rows = await remote
-        .fetchNdjson('links/$bookId.ndjson')
-        .catchError((_) => <Map<String, dynamic>>[]);
-    if (rows.isEmpty) return null;
+    final map = await _lidwaToFawazFor(bookId);
+    if (map.isEmpty) return null;
+    final n = number.trim();
 
     if (toFawaz) {
-      // lidwa -> fawaz: find the row whose lidwa_id is this number.
-      for (final row in rows) {
-        final v = row['v'];
-        if (v is! Map) continue;
-        final lidwa = v['lidwa_id'];
-        final ids = lidwa is List ? lidwa : (lidwa == null ? const [] : [lidwa]);
-        if (!ids.any((x) => '${x}'.trim() == number.trim())) continue;
-        final fawaz = '${row['k'] ?? v['fawaz_id'] ?? ''}'.trim();
-        if (fawaz.isEmpty || fawaz == 'null') continue;
-        return AlternateNumbering(label: 'fawaz', number: fawaz);
-      }
-      return null;
+      final fawaz = map[n];
+      if (fawaz == null || fawaz.isEmpty) return null;
+      return AlternateNumbering(label: 'fawaz', number: fawaz);
     }
 
-    // fawaz -> lidwa: the row keyed by this fawaz number.
-    for (final row in rows) {
-      if ('${row['k']}'.trim() != number.trim()) continue;
-      final v = row['v'];
-      if (v is! Map) continue;
-      final lidwa = v['lidwa_id'];
-      final ids = (lidwa is List ? lidwa : (lidwa == null ? const [] : [lidwa]))
-          .map((x) => '${x}'.trim())
-          .where((x) => x.isNotEmpty && x != 'null')
-          .toList();
-      if (ids.isEmpty) return null;
-      return AlternateNumbering(label: 'lidwa', number: ids.first);
+    // fawaz -> lidwa: reverse lookup, first lidwa number for this fawaz row.
+    for (final entry in map.entries) {
+      if (entry.value == n) {
+        return AlternateNumbering(label: 'lidwa', number: entry.key);
+      }
     }
     return null;
   }
@@ -556,21 +545,15 @@ class HadeethRepository {
     if (cached != null) return cached;
     final map = <String, String>{};
     final rows = await remote
-        .fetchNdjson('links/$bookId.ndjson')
+        .fetchNdjson('links/numbering/$bookId.ndjson')
         .catchError((_) => <Map<String, dynamic>>[]);
     for (final row in rows) {
       final v = row['v'];
       if (v is! Map) continue;
-      // `k` IS the fawaz number; fawaz_id repeats it. Fall back to fawaz_id
-      // only when a file omits `k`.
-      final fawaz = row['k'] ?? v['fawaz_id'];
-      final lidwa = v['lidwa_id'];
-      if (lidwa == null || fawaz == null) continue;
-      final lidwaIds = lidwa is List ? lidwa : [lidwa];
-      for (final id in lidwaIds) {
-        final key = '$id';
-        if (key.isNotEmpty && key != 'null') map[key] = '$fawaz';
-      }
+      final lidwa = '${row['k'] ?? ''}'.trim();
+      final fawaz = '${v['fawaz_id'] ?? ''}'.trim();
+      if (lidwa.isEmpty || fawaz.isEmpty || fawaz == 'null') continue;
+      map[lidwa] = fawaz;
     }
     _lidwaToFawaz[bookId] = map;
     return map;
