@@ -3,6 +3,51 @@ import '../models.dart';
 String normaliseEditionText(String s) =>
     s.replaceAll(RegExp(r'\s+'), ' ').trim().toLowerCase();
 
+/// Display name for every language code the app can serve, keyed by the code
+/// the edition files use (`urd`, `ben`, `tam`, ...) AND the ISO-2 form the API
+/// sometimes carries (`ur`, `bn`, ...). One table, so a pill, a dropdown row
+/// and a sources header never disagree about what a code means.
+const Map<String, String> editionLanguageNames = {
+  'ar': 'Arabic',
+  'ara': 'Arabic',
+  'id': 'Indonesia',
+  'ind': 'Indonesia',
+  'en': 'English',
+  'eng': 'English',
+  'ms': 'Melayu',
+  'may': 'Melayu',
+  'ur': 'Urdu',
+  'urd': 'Urdu',
+  'tr': 'Türkçe',
+  'tur': 'Türkçe',
+  'fr': 'Français',
+  'fra': 'Français',
+  'ru': 'Russian',
+  'rus': 'Russian',
+  'bn': 'Bengali',
+  'ben': 'Bengali',
+  'ta': 'Tamil',
+  'tam': 'Tamil',
+  'fa': 'Persian',
+  'hi': 'Hindi',
+  'ha': 'Hausa',
+  'sw': 'Swahili',
+  'pt': 'Português',
+  'es': 'Español',
+  'de': 'Deutsch',
+  'zh': '中文',
+  'ja': '日本語',
+  'ko': '한국어',
+};
+
+/// Human name for a language code, falling back to the uppercased code so an
+/// unknown language still renders identically everywhere (never blank, never
+/// a raw lowercase code beside an uppercase one).
+String editionLanguageName(String code) {
+  final key = code.trim().toLowerCase();
+  return editionLanguageNames[key] ?? key.toUpperCase();
+}
+
 /// One alternative edition offered by the selector on the hadith page.
 class EditionOption {
   EditionOption({
@@ -43,16 +88,7 @@ class EditionOption {
   int get rank => const {'id': 1, 'en': 2}[lang] ?? 0;
 
   String get label {
-    const names = {
-      'id': 'Indonesia',
-      'en': 'English',
-      'ar': 'Arabic',
-      'ms': 'Melayu',
-      'ur': 'Urdu',
-      'tr': 'Türkçe',
-      'fr': 'Français',
-    };
-    final language = names[lang] ?? lang.toUpperCase();
+    final language = editionLanguageName(lang);
     return source.isEmpty ? language : '$language · ${source.toUpperCase()}';
   }
 }

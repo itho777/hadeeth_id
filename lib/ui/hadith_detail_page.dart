@@ -623,20 +623,7 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
     );
   }
 
-  String _langLabel(String code) {
-    const labels = {
-      'ar': 'ARABIC',
-      'id': 'INDONESIA',
-      'en': 'ENGLISH',
-      'urd': 'URDU',
-      'rus': 'RUSSIAN',
-      'fra': 'FRENCH',
-      'tur': 'TURKISH',
-      'ben': 'BENGALI',
-      'tam': 'TAMIL',
-    };
-    return labels[code] ?? code.toUpperCase();
-  }
+  String _langLabel(String code) => editionLanguageName(code).toUpperCase();
 
   Widget _LanguageChip({
     required String label,

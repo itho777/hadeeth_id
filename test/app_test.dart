@@ -772,6 +772,29 @@ void main() {
     expect(alreadyFull.displayGrade, 'Isnad Dha\'if');
   });
 
+  test('every edition language code renders with a name, not a bare code', () {
+    // The pill row and the linked-editions dropdown must agree on a code: a
+    // code with a display name in one place and only an uppercase code in the
+    // other is what made `BEN · BEN` and `URD` pills look inconsistent.
+    for (final code in const [
+      'ar', 'ara', 'id', 'ind', 'en', 'eng', 'ms', 'ur', 'urd', 'tr', 'tur',
+      'fr', 'fra', 'ru', 'rus', 'bn', 'ben', 'ta', 'tam',
+    ]) {
+      expect(editionLanguageName(code), isNot(code.toUpperCase()),
+          reason: '$code has no display name');
+    }
+    // Unknown codes still render deterministically.
+    expect(editionLanguageName('xx'), 'XX');
+    // Case and whitespace never change the name.
+    expect(editionLanguageName(' BEN '), 'Bengali');
+    final option = EditionOption(
+      lang: 'ben',
+      source: 'fawaz',
+      text: 'text',
+    );
+    expect(option.label, 'Bengali · FAWAZ');
+  });
+
   test('edition selector drops Arabic and anything the tabs already show', () {
     final h = Hadith.fromJson({
       'book': 'bukhari',
