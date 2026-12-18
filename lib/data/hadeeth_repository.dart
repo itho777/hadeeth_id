@@ -492,7 +492,7 @@ class HadeethRepository {
 
   /// The same hadith expressed in the other numbering system, if it exists.
   ///
-  /// The map is the v6 matan-cluster crosswalk (`links/v6_numbering/`), so a
+  /// The map is the matn-verified crosswalk (`links/numbering/`), so a
   /// counterpart is a row verified to carry the same Arabic matn. Coverage is
   /// not total, so this returns null when the row has no counterpart — the
   /// caller must then fall back to the book page rather than guess a number.
