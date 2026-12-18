@@ -473,15 +473,18 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
           const SizedBox(height: 14),
 
           // Language selector for all available translations
-          if (primaryLangs.length > 1)
+          if (primaryLangs.isNotEmpty)
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  t('TRANSLATIONS', 'TERJEMAHAN'),
+                  t('NATIVE TRANSLATION', 'TERJEMAHAN ASLI'),
                   style: HText.labelSm.copyWith(color: p.gold, fontSize: 9),
                 ),
                 const SizedBox(height: 8),
+                // One pill per language, always shown even when there is only
+                // one: the pill row is the native section's identity, the
+                // dropdown below is the linked section's.
                 Wrap(
                   spacing: 6,
                   runSpacing: 6,
@@ -489,7 +492,7 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
                     for (final l in primaryLangs)
                       _LanguageChip(
                         label: _langLabel(l),
-                        selected: _transTab == l,
+                        selected: active == l,
                         onTap: () => setState(() => _transTab = l),
                       ),
                   ],
@@ -511,9 +514,6 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
             _translationText(
               showBoth
                   ? translations.values.join('\n\n')
-                  // Native text only. Falling back to primaryTranslation would
-                  // pull a linked language's text into the pill section and
-                  // show two Indonesian translations at once.
                   : (translations[active] ?? ''),
               lang,
             ),
@@ -676,7 +676,8 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
   /// Translations that came from a linked cluster member rather than this row.
   ///
   /// Kept visually separate from the native pills so a reader can always tell
-  /// which text belongs to the hadith they opened.
+  /// which text belongs to the hadith they opened. The section is labelled as
+  /// linked data and the dropdown is its only selector.
   Widget _otherEditions(
     BuildContext context,
     Hadith h,
@@ -691,6 +692,14 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
         selected = option;
         break;
       }
+    }
+    // The dropdown's contents are not the native row's: they are other
+    // editions fetched under other numbers. Label the section so a reader
+    // never mistakes them for this hadith's own translation.
+    final shown = selected?.text.trim() ?? '';
+    if (shown.isNotEmpty &&
+        (shown == h.textId.trim() || shown == h.textEn.trim())) {
+      selected = null;
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
