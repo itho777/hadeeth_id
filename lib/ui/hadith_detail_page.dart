@@ -772,9 +772,11 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
             _provenanceNotice(context, selected, lang),
           ],
           const SizedBox(height: 6),
-          Text(
-            selected.text,
+          ExpandableText(
+            text: selected.text,
             style: HText.bodySm.copyWith(color: p.textSecondary, height: 1.55),
+            collapsedLines: 6,
+            language: lang,
           ),
         ],
       ],
