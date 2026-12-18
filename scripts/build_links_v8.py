@@ -27,6 +27,21 @@ Unlike v7 (a pruning of v6), v8 changes nothing that v6 asserted:
     when its score is high: it is a new assertion v6 never made, so the score
     is evidence, not a verdict.
 
+Provenance and symmetry of proposals:
+  - `source_origin` keeps the dataset-origin label (lidwa, fawaz,
+    ahmedbaset, ...) that `origin` normally carries, because `origin:
+    rematch` overwrites it. The label comes from MANIFEST.json origin_table,
+    the same table v4-v6 used.
+  - `symmetric` says whether the target row's own file links back. It is
+    computed on the finished files, so it is a fact about the output, not a
+    guess. When false, `reverse_status` says why:
+      target_chose_other -- the target row has its own links, but none back
+                            to this row (the target points somewhere else)
+      target_unproposed  -- the target row has no edges at all
+                            (below floor, ambiguous, or no candidates)
+    A false value means a consumer showing the link from the target page
+    would show nothing; it must not be wired as a two-way link.
+
 Output: Map From Muse/matan-map-v6/Update/links_v8/links_<dataset>_v8.json
         Map From Muse/matan-map-v6/Update/links_v8/README.md  (method)
         Map From Muse/matan-map-v6/Update/audit/v8_report.json
@@ -62,13 +77,15 @@ rows are `[]`). Each target:
 
 | field | meaning |
 |---|---|
-| `dataset`, `book`, `hadith_number`, `id`, `origin` | unchanged from v6 |
-| `basis` | unchanged from v6 (`exact`, `shingle_lcs`, ...) |
+| `origin` | unchanged from v6; `rematch` on appended proposals |
+| `source_origin` | dataset-origin label (`lidwa`, `fawaz`, `ahmedbaset`, ...) from `MANIFEST.json origin_table`; present on proposals because `origin: rematch` replaces it |
+| `basis` | unchanged from v6 (`exact`, `shingle_lcs`, ...); `matn_rematch` on proposals |
 | `confidence` | RELABELLED from the measured score: `confirmed` / `probable` / `review` |
 | `v6_confidence` | the builder's original label, preserved |
 | `score` | measured 4-word shingle containment (c4); `null` for unmeasured |
 | `matn` | `{c4, r2, bucket}` -- bucket is `keep` / `demote` / `drop` |
-| `origin` | `rematch` on appended proposals only |
+| `symmetric` | proposals only: does the target row's own file link back? |
+| `reverse_status` | when `symmetric` is false: `target_chose_other` or `target_unproposed` |
 
 ## Scoring
 
@@ -102,7 +119,10 @@ def bucket_conf(bucket):
 
 def main():
     os.makedirs(V8, exist_ok=True)
-    report = {}
+    manifest = json.load(open(f'{MAP_DIR}/MANIFEST.json', encoding='utf-8'))
+    origin_of = {d: v.get('origin', '') for d, v in manifest.get('origin_table', {}).items()}
+    all_out = {}
+    stats_by = {}
     for name in sorted(os.listdir(V6)):
         if not name.endswith('_v6.json'):
             continue
@@ -158,6 +178,9 @@ def main():
                     'hadith_number': n,
                     'id': int(n) if n.isdigit() else n,
                     'origin': 'rematch',
+                    # `origin: rematch` replaces the dataset-origin label every
+                    # other row carries; keep it beside, not instead of.
+                    'source_origin': origin_of.get(ds, ''),
                     'basis': 'matn_rematch',
                     'confidence': 'review',
                     'v6_confidence': '',
@@ -167,22 +190,61 @@ def main():
                 have.add((ds, bk, n))
                 stats['rematch_added'] += 1
             out[k] = rows
-        with open(os.path.join(V8, f'links_{dataset}_v8.json'), 'w', encoding='utf-8') as f:
+        all_out[dataset] = out
+        stats_by[dataset] = stats
+
+    # Second pass: symmetry is a fact about the finished map, so it is decided
+    # only after every dataset file is built. A proposal is symmetric when the
+    # target row's own file links back to this row.
+    def book_of(ds):
+        return ds[len('fawaz_'):] if ds.startswith('fawaz_') else ds
+
+    index = {}
+    for ds, out in all_out.items():
+        for k, rows in out.items():
+            index[(ds, k)] = {(t['dataset'], t['book'], str(t['hadith_number'])) for t in rows}
+    sym = Counter()
+    for ds, out in all_out.items():
+        for k, rows in out.items():
+            mine = (ds, book_of(ds), str(k))
+            for t in rows:
+                if t.get('origin') != 'rematch':
+                    continue
+                others = index.get((t['dataset'], t['hadith_number']), set())
+                if mine in others:
+                    t['symmetric'] = True
+                    sym['symmetric'] += 1
+                else:
+                    t['symmetric'] = False
+                    # Distinguish "the target has links, but none back to this
+                    # row" (a real conflict) from "the target has no edges at
+                    # all" (nothing to disagree with).
+                    t['reverse_status'] = 'target_chose_other' if others else 'target_unproposed'
+                    sym[t['reverse_status']] += 1
+
+    report = {}
+    for ds, out in all_out.items():
+        with open(os.path.join(V8, f'links_{ds}_v8.json'), 'w', encoding='utf-8') as f:
             json.dump(out, f, ensure_ascii=False)
-        report[dataset] = {'keys': len(out), 'edges': sum(len(v) for v in out.values()), **stats}
-        print(f'{dataset:>15} keys={len(out):>6} edges={sum(len(v) for v in out.values()):>6} '
+        stats = stats_by[ds]
+        report[ds] = {'keys': len(out), 'edges': sum(len(v) for v in out.values()), **stats}
+        print(f'{ds:>15} keys={len(out):>6} edges={sum(len(v) for v in out.values()):>6} '
               f'confirmed={stats["matn_keep"]:>6} probable={stats["matn_demote"]:>6} '
               f'review={stats["matn_drop"]:>6} rematch={stats["rematch_added"]:>5}', flush=True)
+    report['_symmetry'] = dict(sym)
     with open(os.path.join(AUDIT, 'v8_report.json'), 'w', encoding='utf-8') as f:
         json.dump(report, f, indent=1, ensure_ascii=False)
     with open(os.path.join(V8, 'README.md'), 'w', encoding='utf-8') as f:
         f.write(README)
     tot = Counter()
-    for v in report.values():
-        for k, n in v.items():
-            if k not in ('keys',):
-                tot[k] += n
+    for k, v in report.items():
+        if k.startswith('_'):
+            continue
+        for f2, n in v.items():
+            if f2 != 'keys':
+                tot[f2] += n
     print('totals', dict(tot))
+    print('symmetry', dict(sym))
 
 
 if __name__ == '__main__':
