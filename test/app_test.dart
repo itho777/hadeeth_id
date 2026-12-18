@@ -795,6 +795,39 @@ void main() {
     expect(option.label, 'Bengali · FAWAZ');
   });
 
+  test('native sources card never shows a linked translation', () {
+    // Real shape from the English tab: one native source plus one pooled in
+    // from a linked cluster member. The card above the linked section must
+    // list only the native one -- the linked text is presented below it.
+    final h = Hadith.fromJson({
+      'book': 'bukhari',
+      'hadith_number': '132',
+      'text_ar': 'النص العربي',
+      'text_id': 'Terjemahan Indonesia asli',
+      'text_en': 'Narrated Abu Huraira: the prayer of a person who passes Hadath...',
+      'translations': {
+        'en': [
+          {'source': 'fawazahmed', 'text': 'Narrated Abu Huraira: the prayer...'},
+          {
+            'source': 'cluster:muslim',
+            'text': 'Narrated Abu Huraira: Allah Messenger said...',
+            'origin': 'linked',
+            'via': 'muslim:311',
+          },
+        ],
+      },
+    }, bookIdFallback: 'bukhari');
+    expect(h.translationsFor('en').length, 2);
+    final native = h.nativeTranslationsFor('en');
+    expect(native.length, 1);
+    expect(native.single['source'], 'fawazahmed');
+    final linked = h.linkedTranslationsFor('en');
+    expect(linked.length, 1);
+    expect(linked.single['via'], 'muslim:311');
+    // A language with nothing native reports none, so the card stays hidden.
+    expect(h.nativeTranslationsFor('id'), isEmpty);
+  });
+
   test('edition selector drops Arabic and anything the tabs already show', () {
     final h = Hadith.fromJson({
       'book': 'bukhari',

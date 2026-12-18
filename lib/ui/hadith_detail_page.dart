@@ -520,7 +520,7 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
 
           // Show all translations for the selected language if multiple sources
           if (primaryLangs.contains(_transTab) &&
-              h.translationsFor(_transTab).length > 1) ...[
+              h.nativeTranslationsFor(_transTab).length > 1) ...[
             const SizedBox(height: 14),
             _translationSourcesCard(context, h, _transTab, lang),
           ],
@@ -541,7 +541,10 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
     String uiLang,
   ) {
     final p = context.p;
-    final sources = h.translationsFor(langCode);
+    // Native sources only: linked translations carry their own section below,
+    // so listing them here would present one text twice and mislabel the
+    // linked one as this row's own.
+    final sources = h.nativeTranslationsFor(langCode);
 
     return CardSurface(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),

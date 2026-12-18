@@ -337,6 +337,18 @@ class Hadith {
   /// Get all translations for a specific language code
   List<Map<String, String>> translationsFor(String lang) => allTranslations[lang] ?? const [];
 
+  /// Translations that belong to this row itself, excluding anything pooled
+  /// in from a linked cluster member or an edition file (those carry
+  /// `origin: linked`). The native sources card must use this: showing a
+  /// linked translation beside a native one duplicates what the linked
+  /// section below already presents, under a label that claims it is native.
+  List<Map<String, String>> nativeTranslationsFor(String lang) =>
+      translationsFor(lang).where((e) => (e['origin'] ?? '') != 'linked').toList();
+
+  /// Translations that arrived from linked data, not from this row.
+  List<Map<String, String>> linkedTranslationsFor(String lang) =>
+      translationsFor(lang).where((e) => (e['origin'] ?? '') == 'linked').toList();
+
   /// All available translations keyed by language code (ar, id, en, urd, rus, fra, tur, ben, tam, etc.)
   /// Each language can have multiple sources (lidwa, fawazahmed, mjna, ab, etc.)
   Map<String, List<Map<String, String>>> get allTranslations => otherTexts;
@@ -377,10 +389,20 @@ class Hadith {
         if (list is List) {
           other[lang.toString()] = list
               .whereType<Map>()
-              .map((e) => {
-                    'source': _asString(e['source']),
-                    'text': _asString(e['text']),
-                  })
+              .map((e) {
+                final row = <String, String>{
+                  'source': _asString(e['source']),
+                  'text': _asString(e['text']),
+                };
+                // Provenance decides whether a translation is native or was
+                // pooled in from linked data; dropping it here would make the
+                // native sources card claim a linked text as its own.
+                for (final k in const ['origin', 'edition', 'number', 'via']) {
+                  final v = _asString(e[k]);
+                  if (v.isNotEmpty) row[k] = v;
+                }
+                return row;
+              })
               .where((e) => (e['text'] ?? '').isNotEmpty)
               .toList();
         }
