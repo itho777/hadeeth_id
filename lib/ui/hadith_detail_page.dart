@@ -714,9 +714,17 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
                 for (final option in options)
                   PopupMenuItem<EditionOption>(
                     value: option,
-                    child: Text(
-                      option.label,
-                      style: HText.bodySm.copyWith(color: p.textPrimary),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            option.label,
+                            style: HText.bodySm.copyWith(color: p.textPrimary),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        _confidenceBadge(context, option, lang),
+                      ],
                     ),
                   ),
               ],
@@ -760,6 +768,8 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
                 selected.label,
                 style: HText.labelSm.copyWith(color: p.gold, fontSize: 9),
               ),
+              const SizedBox(width: 6),
+              _confidenceBadge(context, selected, lang),
               const Spacer(),
               GestureDetector(
                 onTap: () => setState(() => _editionKey = null),
@@ -780,6 +790,47 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
           ),
         ],
       ],
+    );
+  }
+
+  /// Honest label for how strong the link behind a text is.
+  ///
+  /// `confirmed` only means the Arabic matn matched well by measurement; it is
+  /// not a scholar's ruling that this is the same hadith. Every level is shown,
+  /// including review, so a reader can weigh the text instead of trusting it.
+  Widget _confidenceBadge(
+    BuildContext context,
+    EditionOption option,
+    String lang,
+  ) {
+    final p = context.p;
+    final key = option.confidenceKey;
+    final label = switch (key) {
+      'high' => t('Link: high match', 'Tautan: cocok tinggi', lang),
+      'medium' => t('Link: medium match', 'Tautan: cocok sedang', lang),
+      'review' => t('Link: needs review', 'Tautan: perlu ditinjau', lang),
+      _ => t('Link: unscored', 'Tautan: belum dinilai', lang),
+    };
+    final color = switch (key) {
+      'high' => p.emerald,
+      'medium' => p.gold,
+      'review' => p.textMuted,
+      _ => p.textMuted,
+    };
+    final pct = option.score > 0
+        ? ' ${(option.score * 100).round()}%'
+        : '';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: color.withValues(alpha: 0.40)),
+      ),
+      child: Text(
+        '$label$pct',
+        style: HText.labelSm.copyWith(color: color, fontSize: 8.5),
+      ),
     );
   }
 

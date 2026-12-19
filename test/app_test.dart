@@ -862,6 +862,51 @@ void main() {
     expect(options.any((e) => e.text == 'Isi terjemahan Indonesia'), isFalse);
   });
 
+  test('every link confidence level is carried through and named honestly', () {
+    // confirmed / probable / review must all reach the UI: hiding the weak ones
+    // is what would let a review-tier link read as a verified hadith.
+    expect(editionConfidenceKey('confirmed'), 'high');
+    expect(editionConfidenceKey('probable'), 'medium');
+    expect(editionConfidenceKey('review'), 'review');
+    expect(editionConfidenceKey(''), 'unscored');
+    expect(editionConfidenceKey('nonsense'), 'unscored');
+
+    final h = Hadith.fromJson({
+      'book': 'bukhari',
+      'hadith_number': '7',
+      'text_ar': 'النص العربي',
+      'text_id': 'Isi terjemahan Indonesia',
+      'translations': {
+        'ms': [
+          {
+            'source': 'cluster:muslim',
+            'text': 'Terjemahan Melayu tertaut',
+            'origin': 'linked',
+            'via': 'muslim:311',
+            'confidence': 'review',
+            'score': '0.42',
+          },
+          {
+            'source': 'fawaz',
+            'text': 'Terjemahan Melayu asli',
+            'confidence': 'confirmed',
+            'score': '0.91',
+          },
+        ],
+      },
+    }, bookIdFallback: 'bukhari');
+    final options = editionOptions(h);
+    expect(options.length, 2);
+    final linked = options.firstWhere((e) => e.source == 'cluster:muslim');
+    expect(linked.confidenceKey, 'review');
+    expect(linked.score, closeTo(0.42, 1e-9));
+    final native = options.firstWhere((e) => e.source == 'fawaz');
+    expect(native.confidenceKey, 'high');
+    // A source that ships no score is unscored, never assumed good.
+    final bare = EditionOption(lang: 'ms', source: 'x', text: 'y');
+    expect(bare.confidenceKey, 'unscored');
+  });
+
   test('the matn guard rejects a wrong edition link and accepts a real one', () {
     // Real rows: Bukhari lidwa 1776 (Abu Hurairah, Ramadan crescent) and the
     // fawaz 1917 edition text it is wrongly mapped to (Sahl bin Sa'd, dawn

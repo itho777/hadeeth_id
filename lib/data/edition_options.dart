@@ -48,6 +48,23 @@ String editionLanguageName(String code) {
   return editionLanguageNames[key] ?? key.toUpperCase();
 }
 
+/// What a link's measured confidence means, as a stable key the UI localises.
+///
+/// `confirmed` is a high Arabic-matn score (c4), NOT a scholar's verdict on
+/// hadith identity: the UI must never present it as one.
+String editionConfidenceKey(String confidence) {
+  switch (confidence.trim().toLowerCase()) {
+    case 'confirmed':
+      return 'high';
+    case 'probable':
+      return 'medium';
+    case 'review':
+      return 'review';
+    default:
+      return 'unscored';
+  }
+}
+
 /// One alternative edition offered by the selector on the hadith page.
 class EditionOption {
   EditionOption({
@@ -57,6 +74,8 @@ class EditionOption {
     this.edition = '',
     this.number = '',
     this.nativeNumber = '',
+    this.confidence = '',
+    this.score = 0,
   });
 
   final String lang;
@@ -72,6 +91,15 @@ class EditionOption {
   /// edition files use FAWAZ numbering while the app addresses LIDWA numbering.
   final String number;
   final String nativeNumber;
+
+  /// Measured confidence of the link that brought this text in
+  /// (`confirmed` / `probable` / `review`), and its Arabic-matn score (c4).
+  /// Empty / 0 when the source carries no score, which the UI shows as
+  /// unscored rather than assuming the link is good.
+  final String confidence;
+  final double score;
+
+  String get confidenceKey => editionConfidenceKey(confidence);
 
   /// True when the translation had to be fetched under a different number than
   /// the one this page shows. The UI must say so — the texts are not guaranteed
@@ -116,6 +144,10 @@ List<EditionOption> editionOptions(Hadith h) {
         edition: (ed['edition'] ?? '').trim(),
         number: (ed['number'] ?? '').trim(),
         nativeNumber: h.number,
+        confidence: (ed['confidence'] ?? '').trim(),
+        // otherTexts values are all strings, so the score arrives as text;
+        // parse it rather than silently reading every link as 0.
+        score: double.tryParse((ed['score'] ?? '').trim()) ?? 0,
       ));
     }
   });

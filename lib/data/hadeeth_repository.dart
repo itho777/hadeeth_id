@@ -200,6 +200,10 @@ class HadeethRepository {
 
     if (needsMeta || needsText) {
       final linkedRows = <Hadith>[];
+      // Confidence of the link that named each target, keyed book|number, so a
+      // pooled translation can say how sure the link is instead of looking
+      // native. Targets with no score stay absent and render as unscored.
+      final targetMeta = <String, Map<String, String>>{};
       // Two feeds, one target list: the matan cluster (text-verified) and the
       // v6 Update package (origin-tagged). Dedupe before fetching so a target
       // costs one read no matter how many feeds named it.
@@ -213,6 +217,15 @@ class HadeethRepository {
       }
       for (final target in await _updateTargetsFor(native.bookId, native.number)) {
         targets.add(target);
+        final key = '${target["book"] ?? ""}|${target["n"] ?? ""}';
+        final confidence = target["confidence"] ?? "";
+        if (confidence.isNotEmpty) {
+          targetMeta[key] = {
+            "confidence": confidence,
+            "score": target["score"] ?? "",
+            "origin": target["origin"] ?? "",
+          };
+        }
       }
       for (final target in targets) {
         if (linkedRows.length >= _maxClusterMembers) break;
@@ -237,7 +250,7 @@ class HadeethRepository {
       // languages the native row may never have (Riyad has none of its own
       // edition files; 1,091 of its rows link to books that do). Dropped when
       // identical to what the page already shows.
-      merged = _poolLinkedTranslations(merged, linkedRows);
+      merged = _poolLinkedTranslations(merged, linkedRows, targetMeta);
     }
 
     if (withEditions && (needsEditions || needsText)) {
@@ -305,7 +318,16 @@ class HadeethRepository {
   /// book they came from, so "linked data" is not limited to what one dataset
   /// ships. Only languages the native row lacks (or texts that differ) are kept;
   /// identical texts are not duplicated under a second label.
-  Hadith _poolLinkedTranslations(Hadith row, List<Hadith> linkedRows) {
+  ///
+  /// [targetMeta] carries the measured confidence of the link that named each
+  /// member, keyed `book|number`. It rides along with the pooled text so the UI
+  /// can show a reader how strong the link is; a member with no entry is
+  /// pooled as unscored, never as confident.
+  Hadith _poolLinkedTranslations(
+    Hadith row,
+    List<Hadith> linkedRows, [
+    Map<String, Map<String, String>> targetMeta = const {},
+  ]) {
     if (linkedRows.isEmpty) return row;
     final pooled = <String, List<Map<String, String>>>{
       for (final e in row.otherTexts.entries)
@@ -313,6 +335,7 @@ class HadeethRepository {
     };
     var changed = false;
     for (final linked in linkedRows) {
+      final meta = targetMeta['${linked.bookId}|${linked.number}'] ?? const {};
       linked.otherTexts.forEach((lang, list) {
         for (final entry in list) {
           final text = (entry['text'] ?? '').trim();
@@ -327,6 +350,8 @@ class HadeethRepository {
               "edition": "fawazahmed0",
               "origin": "linked",
               "via": '${linked.bookId}:${linked.number}',
+              "confidence": meta["confidence"] ?? "",
+              "score": meta["score"] ?? "",
             },
           ];
           changed = true;
@@ -392,7 +417,7 @@ class HadeethRepository {
     final end = (entry["e"] as num?)?.toInt();
     if (start == null || end == null || end < start) return const [];
     final text = await remote.fetchRange(
-      "links/update_v6/$bookId.ndjson",
+      "links/update_v8/$bookId.ndjson",
       start,
       end,
     );
@@ -407,18 +432,26 @@ class HadeethRepository {
               "book": '${t[0]}',
               "n": '${t[1]}',
               "origin": t.length >= 3 ? '${t[2]}' : "",
+              // t[3] = confidence, t[4] = matn c4. Older files stop at origin,
+              // so a missing field stays empty and the UI says unscored.
+              "confidence": t.length >= 4 ? '${t[3]}' : "",
+              "score": t.length >= 5 ? '${t[4]}' : "",
             })
         .toList();
   }
 
   /// Byte-range index for one book's Update links, cached after first read.
   /// A 404 book is cached as empty so it is asked only once.
+  ///
+  /// Reads `update_v8`: every v6 edge is kept there, plus the rematch edges and
+  /// a per-edge confidence, so switching to it loses no link while making the
+  /// score visible.
   Future<List<Map<String, dynamic>>> _updateIndexFor(String bookId) async {
-    final key = "update_v6_index_$bookId";
+    final key = "update_v8_index_$bookId";
     final cached = _crossLinkCache[key];
     if (cached != null) return cached;
     final future = remote
-        .fetchNdjson("links/update_v6/${bookId}_index.ndjson")
+        .fetchNdjson("links/update_v8/${bookId}_index.ndjson")
         .catchError((_) => <Map<String, dynamic>>[]);
     _crossLinkCache[key] = future;
     return future;

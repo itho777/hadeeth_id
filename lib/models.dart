@@ -396,8 +396,18 @@ class Hadith {
                 };
                 // Provenance decides whether a translation is native or was
                 // pooled in from linked data; dropping it here would make the
-                // native sources card claim a linked text as its own.
-                for (final k in const ['origin', 'edition', 'number', 'via']) {
+                // native sources card claim a linked text as its own. The
+                // measured confidence and score ride along for the same
+                // reason: without them the UI cannot tell a review-tier link
+                // from a high-match one.
+                for (final k in const [
+                  'origin',
+                  'edition',
+                  'number',
+                  'via',
+                  'confidence',
+                  'score',
+                ]) {
                   final v = _asString(e[k]);
                   if (v.isNotEmpty) row[k] = v;
                 }
