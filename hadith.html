@@ -249,6 +249,20 @@
       </div>
     </div>
 
+    <!-- Cross-book matn links, populated from links/update_v8 -->
+    <div id="matan-links-card" class="bg-surface-container-low dark:bg-[#0f172a] p-6 rounded-xl border border-outline-variant/20 dark:border-[#334155] flex flex-col gap-4" style="display:none">
+      <div class="flex justify-between items-center flex-wrap gap-3 border-b border-outline-variant/20 dark:border-[#334155] pb-3">
+        <div class="flex items-center gap-2 text-secondary dark:text-[#10b981] font-semibold text-xs uppercase tracking-wider">
+          <span class="material-symbols-outlined text-[18px]">hub</span>
+          <span data-lang-en>Linked Editions</span>
+          <span data-lang-id style="display:none">Edisi Tertaut</span>
+        </div>
+        <select id="matan-link-select" class="text-xs bg-surface dark:bg-[#1e293b] border border-outline-variant dark:border-[#334155] rounded-lg px-3 py-1.5 text-primary dark:text-white font-medium cursor-pointer w-64 max-w-full"></select>
+      </div>
+      <div class="text-[11px] text-outline dark:text-gray-400 leading-relaxed" id="matan-links-note"></div>
+      <div id="matan-link-text" class="text-sm text-on-surface-variant dark:text-gray-300 leading-relaxed whitespace-pre-line"></div>
+    </div>
+
   </div>
 </main>
 
@@ -266,8 +280,8 @@
 <script src="js/config.js"></script>
 <script src="js/auth.js"></script>
 <script src="js/user-sync.js?v=20261125_backend"></script>
-<script src="js/api.js?v=pres1"></script>
-<script src="js/app.js?v=pres1"></script>
+<script src="js/api.js?v=matan1"></script>
+<script src="js/app.js?v=matan1"></script>
 
 <!-- Toast notification for Copy/Share -->
 <div id="share-toast" style="display:none;position:fixed;bottom:2rem;left:50%;transform:translateX(-50%);background:#1B5E20;color:#fff;font-size:12px;font-weight:700;padding:10px 22px;border-radius:999px;z-index:9999;box-shadow:0 4px 24px rgba(0,0,0,.25);transition:opacity .3s"></div>

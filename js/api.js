@@ -1397,6 +1397,54 @@ const HadeethAPI = {
     return map;
   },
 
+  /**
+   * Cross-book matn links for one hadith, from the indexed Update package
+   * (`links/update_v8/<book>_index.ndjson` + byte ranges into
+   * `links/update_v8/<book>.ndjson`).
+   *
+   * Each target is {book, number, origin, confidence, score}. `confidence` is a
+   * measured Arabic-matn score (confirmed / probable / review), NOT a scholar's
+   * ruling that two texts are the same hadith, and the UI must say so. The index
+   * is fetched once per book and cached; the body is read by Range, so one
+   * hadith costs one small read, never a whole-book download.
+   *
+   * Returns [] when the book has no links file, so a caller can render an empty
+   * section instead of failing the page.
+   */
+  async getMatanLinks(bookId, hadithNumber, version = 'update_v8') {
+    if (!this.matanLinksCache) this.matanLinksCache = {};
+    const indexKey = `${version}_${bookId}`;
+    if (!this.matanLinksCache[indexKey]) {
+      this.matanLinksCache[indexKey] = (async () => {
+        const res = await this._get(`links/${version}/${bookId}_index.ndjson`, {}, 20000);
+        return res ? parseNdjson(await res.text()) : [];
+      })();
+    }
+    const index = await this.matanLinksCache[indexKey];
+    if (!Array.isArray(index) || !index.length) return [];
+    const want = String(hadithNumber);
+    const entry = index.find((e) => String(e.n) === want);
+    if (!entry) return [];
+    const start = Number(entry.s);
+    const end = Number(entry.e);
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return [];
+    const path = `links/${version}/${bookId}.ndjson`;
+    const res = await this._get(path, { headers: { 'Range': `bytes=${start}-${end}` } }, 20000);
+    if (!res) return [];
+    const rows = parseNdjson(await res.text());
+    const targets = rows.length ? rows[0].t : null;
+    if (!Array.isArray(targets)) return [];
+    return targets
+      .filter((t) => Array.isArray(t) && t.length >= 2)
+      .map((t) => ({
+        book: String(t[0]),
+        number: String(t[1]),
+        origin: t.length >= 3 ? String(t[2]) : '',
+        confidence: t.length >= 4 ? String(t[3]) : '',
+        score: t.length >= 5 ? Number(t[4]) : 0,
+      }));
+  },
+
   /** Fawaz edition metadata, regrouped to { book: { collection: [...] } }. */
   async getFawazEditions() {
     if (this.fawazEditionsCache) return this.fawazEditionsCache;

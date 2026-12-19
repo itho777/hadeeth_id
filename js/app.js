@@ -2019,7 +2019,97 @@ async function loadHadithDetail() {
       loadHadithSyarah(bookId, hadithId);
   }
 
+  // Linked editions (links/update_v8): cross-book matn links with an honest
+  // confidence label. Loaded after the page body so a slow link read never
+  // delays the hadith itself.
+  loadMatanLinksCard(bookId, hadithId).catch(err => console.warn('Matan links load failed:', err));
+
   if (window.LangSystem) window.LangSystem.apply(window.LangSystem.get());
+}
+
+/**
+ * Render the cross-book linked-editions card for one hadith.
+ *
+ * Every target is shown with its measured confidence (confirmed / probable /
+ * review) and score. The label says "match", never "verified": the score
+ * compares Arabic matn text, it is not a scholar's ruling that two hadiths are
+ * the same narration. The Arabic text of the target is fetched by its OWN book
+ * and number, never by joining on the same number in another book.
+ */
+async function loadMatanLinksCard(bookId, hadithNumber) {
+  const card = document.getElementById('matan-links-card');
+  const select = document.getElementById('matan-link-select');
+  const note = document.getElementById('matan-links-note');
+  const body = document.getElementById('matan-link-text');
+  if (!card || !select || !note || !body || !window.HadeethAPI) return;
+
+  const links = await window.HadeethAPI.getMatanLinks(bookId, hadithNumber);
+  if (!Array.isArray(links) || links.length === 0) {
+    card.style.display = 'none';
+    return;
+  }
+
+  const isId = window.LangSystem && window.LangSystem.isIdMode();
+  const bookLabel = (b) => {
+    const names = { bukhari: 'Sahih al-Bukhari', muslim: 'Sahih Muslim', abudawud: 'Sunan Abu Dawood',
+      tirmidhi: "Jami' al-Tirmidhi", nasai: "Sunan an-Nasa'i", ibnmajah: 'Sunan Ibn Majah',
+      malik: 'Muwatta Malik', ahmad: 'Musnad Ahmad', darimi: 'Sunan ad-Darimi',
+      nawawi: 'Forty Nawawi', riyad: 'Riyad as-Salihin', mishkat: 'Mishkat al-Masabih',
+      masabih: 'Masabih as-Sunnah', tabarani: 'al-Tabarani', ibnuhibban: 'Sahih Ibn Hibban',
+      ibnukhuzaimah: 'Sahih Ibn Khuzaimah', mustadrak: 'al-Mustadrak', daruquthni: 'Sunan ad-Daruquthni',
+      maani: "Ma'ani al-Athar", muntaqa: 'Muntaqa al-Akhbar', syafii: "Musnad ash-Shafi'i",
+      shah: 'Shah Waliullah', bulugh: 'Bulugh al-Maram', adab: 'al-Adab al-Mufrad',
+      shamail: 'Shamail at-Tirmidhi', qudsi: 'Hadith Qudsi', umdat: 'Umdat al-Ahkam' };
+    const base = String(b).replace(/^fawaz_/, '');
+    const name = names[base] || base.toUpperCase();
+    return String(b).startsWith('fawaz_') ? `${name} (Fawaz ed.)` : name;
+  };
+  // confidence is a measured matn score, not a verdict. Say exactly that.
+  const confLabel = (c) => {
+    if (c === 'confirmed') return isId ? 'cocok tinggi' : 'high match';
+    if (c === 'probable') return isId ? 'cocok sedang' : 'medium match';
+    if (c === 'review') return isId ? 'perlu ditinjau' : 'needs review';
+    return isId ? 'belum dinilai' : 'unscored';
+  };
+  const optionLabel = (l) => {
+    const pct = l.score > 0 ? ` ${Math.round(l.score * 100)}%` : '';
+    return `${bookLabel(l.book)} #${l.number} · ${confLabel(l.confidence)}${pct}`;
+  };
+
+  // Best link first so the default selection is the strongest evidence.
+  links.sort((a, b) => (b.score || 0) - (a.score || 0));
+  select.innerHTML = links
+    .map((l, i) => `<option value="${i}">${escapeHtml(optionLabel(l))}</option>`)
+    .join('');
+  card.style.display = 'flex';
+  note.innerHTML = isId
+    ? 'Teks dari kitab lain yang matn Arab-nya mirip secara terukur. Label cocok adalah skor kemiripan teks, bukan keputusan ulama bahwa hadisnya sama. Periksa redaksinya sebelum mengutip.'
+    : 'Text from another book whose Arabic matn matched by measurement. The match label is a text-similarity score, not a scholar\'s ruling that the hadiths are the same. Check the wording before quoting.';
+
+  const show = async (i) => {
+    const link = links[i];
+    if (!link) return;
+    body.innerText = isId ? 'Memuat…' : 'Loading…';
+    let text = null;
+    try {
+      // Resolve the target under its own book+number. The stored number is the
+      // number in that book's own dataset, so the prefix follows the link's
+      // origin rather than the page's active dataset.
+      const targetDs = link.origin === 'fawaz' ? 'fawaz' : (link.origin === 'lidwa' ? 'lidwa' : 'fawaz');
+      const row = await window.HadeethAPI.getHadith(link.book, link.number, targetDs);
+      text = row ? (row.text_ar || '') : null;
+    } catch (e) {
+      text = null;
+    }
+    body.innerText = text && text.trim().length
+      ? text
+      : (isId ? 'Teks Arab tidak tersedia untuk tautan ini.' : 'Arabic text unavailable for this link.');
+    body.dir = 'rtl';
+    body.style.textAlign = 'right';
+  };
+
+  select.onchange = () => show(Number(select.value) || 0);
+  await show(0);
 }
 
 
