@@ -126,3 +126,16 @@ dist/
 data/api/
 data/fawaz_combined/
 data/map_raw.ndjson
+
+# The remaining corpus is R2-served too (cdn.hadeeth.id). Per-file shard trees
+# under these directories are what pushed the asset count past the Workers Free
+# cap of 20,000: rawis 33,007, commentaries 30,080, hadiths 15,199 files. The
+# client resolves them from R2, and the Worker only needs the site shell.
+data/rawis/
+data/commentaries/
+data/hadiths/
+data/editions/
+data/links/
+data/lidwa_extracts/
+data/lidwa-chapters/
+data/raw_baseline/
