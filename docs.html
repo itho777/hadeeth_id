@@ -81,7 +81,7 @@
     <p class="text-sm text-on-surface-variant dark:text-gray-400 max-w-xl">
       HADEETH.ID aggregates hadith text from multiple authoritative open-source databases and contributors.
       This page documents every collection available on the platform, its origin, and our validation approach —
-      current as of November 2026: 28 collections, 118,397 hadiths, 54 translation editions in 9 languages,
+      current as of November 2026: 28 collections, 118,397 hadiths, 55 translation editions in 9 languages,
       and 24 classical editions of commentary.
     </p>
     <div class="flex items-start gap-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700/40 rounded-lg p-4 mt-2">
@@ -109,7 +109,7 @@
         <h3 class="font-bold text-primary dark:text-white">Fawazahmed0 DB</h3>
         <p class="text-xs text-on-surface-variant dark:text-gray-400">
           Supplies the translations. Nine languages (Arabic, English, Indonesian, Bengali, French, Russian, Tamil,
-          Turkish, Urdu) across eight collections — 54 language–collection editions, 285,647 translated hadiths.
+          Turkish, Urdu) across eight collections — 55 language–collection editions, 285,647 translated hadiths.
           Rows from this source also carry the numbering that links each translation back to its collection.
         </p>
         <p class="text-xs text-outline dark:text-gray-500 mt-1">Source: <a href="https://github.com/fawazahmed0" target="_blank" class="hover:underline">fawazahmed0.github.io</a></p>
@@ -395,7 +395,7 @@
     <div class="bg-surface dark:bg-[#1e293b] border border-outline-variant/20 dark:border-[#334155] rounded-xl p-6 flex flex-col gap-3 text-sm text-on-surface-variant dark:text-gray-300">
       <p>Every translation we hold is published as its own file, per collection:
       <code class="bg-surface-container-low dark:bg-[#0f172a] px-1 rounded text-xs">editions/&lt;lang&gt;-&lt;book&gt;.ndjson</code>
-      with a companion index. <strong>54 language–collection pairs</strong> are live, holding
+      with a companion index. <strong>55 language–collection pairs</strong> are live, holding
       <strong>285,647 translated hadiths</strong>.</p>
       <p class="text-xs">▪ <strong>Arabic</strong> 8 collections · <strong>English</strong> 7 · <strong>Indonesian</strong> 7 ·
       <strong>Bengali</strong> 7 · <strong>Turkish</strong> 7 · <strong>Urdu</strong> 7 · <strong>French</strong> 6 ·
@@ -536,11 +536,11 @@
         <p class="text-xs text-on-surface-variant dark:text-gray-400">Translations are separate files per language and
         collection: <code class="bg-surface-container-low dark:bg-[#0f172a] px-1 rounded">editions/tur-bukhari</code>,
         <code class="bg-surface-container-low dark:bg-[#0f172a] px-1 rounded">editions/ben-muslim</code>. Nine languages,
-        54 language–collection pairs, each indexed separately — editions are not number-aligned with one another.</p>
+        <strong>55</strong> language–collection pairs, each indexed separately — editions are not number-aligned with one another.</p>
       </div>
       <div class="bg-surface dark:bg-[#1e293b] border border-outline-variant/20 dark:border-[#334155] rounded-xl p-5">
         <h3 class="font-bold text-sm text-primary dark:text-white mb-2">Commentary layer</h3>
-        <p class="text-xs text-on-surface-variant dark:text-gray-400">Twenty classical commentaries are stored per
+        <p class="text-xs text-on-surface-variant dark:text-gray-400">Twenty-four classical commentaries are stored per
         collection, keyed to the hadith they explain, so one range read returns every commentary on that hadith and the
         page can present them as separate tabs.</p>
       </div>
@@ -589,9 +589,13 @@
       </p>
       <p>
         <strong>The mapping is the deliverable.</strong> Once a hadith is identified as the same
-        hadith as one in Bukhari, everything attached to that original — sanad, narrators, jarh wa
-        ta'dil, grading, translations — becomes reachable by a simple lookup. We therefore publish a
+        hadith as one in Bukhari, everything attached to that original &mdash; sanad, narrators, jarh wa
+        ta'dil, grading, translations &mdash; becomes reachable by a simple lookup. We therefore publish a
         thin, auditable set of links rather than a merged corpus.
+      </p>
+      <p>
+        The linked-editions panel on every hadith page reads this same map, and shows each link's
+        measured confidence beside the text it brings in.
       </p>
     </div>
 
@@ -604,24 +608,27 @@
         confirmed against the text before being accepted.</p>
         <p><strong>Unmatched is left unmatched.</strong> We do not fill gaps by guessing. A hadith
         with no confident match stays unlinked, and is counted as such below.</p>
+        <p><strong>A confidence label is a measurement, not a verdict.</strong> The score compares
+        Arabic wording. It is not a scholar's ruling that two hadiths are the same narration, and
+        nothing here has been promoted on one alone.</p>
       </div>
     </div>
 
     <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
       <div class="bg-surface dark:bg-[#1e293b] border border-outline-variant/20 dark:border-[#334155] rounded-lg p-4">
-        <div class="text-2xl font-bold text-primary dark:text-white tabular-nums">13</div>
+        <div class="text-2xl font-bold text-primary dark:text-white tabular-nums">28</div>
         <div class="text-[11px] uppercase tracking-wider text-on-surface-variant dark:text-gray-400">Collections mapped</div>
       </div>
       <div class="bg-surface dark:bg-[#1e293b] border border-outline-variant/20 dark:border-[#334155] rounded-lg p-4">
-        <div class="text-2xl font-bold text-primary dark:text-white tabular-nums">17,227</div>
+        <div class="text-2xl font-bold text-primary dark:text-white tabular-nums">118,397</div>
         <div class="text-[11px] uppercase tracking-wider text-on-surface-variant dark:text-gray-400">Hadiths examined</div>
       </div>
       <div class="bg-surface dark:bg-[#1e293b] border border-outline-variant/20 dark:border-[#334155] rounded-lg p-4">
-        <div class="text-2xl font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">15,411</div>
-        <div class="text-[11px] uppercase tracking-wider text-on-surface-variant dark:text-gray-400">Linked (89.5%)</div>
+        <div class="text-2xl font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">45,358</div>
+        <div class="text-[11px] uppercase tracking-wider text-on-surface-variant dark:text-gray-400">Linked (38.3%)</div>
       </div>
       <div class="bg-surface dark:bg-[#1e293b] border border-outline-variant/20 dark:border-[#334155] rounded-lg p-4">
-        <div class="text-2xl font-bold text-primary dark:text-white tabular-nums">45,703</div>
+        <div class="text-2xl font-bold text-primary dark:text-white tabular-nums">351,681</div>
         <div class="text-[11px] uppercase tracking-wider text-on-surface-variant dark:text-gray-400">Source links</div>
       </div>
     </div>
@@ -636,10 +643,131 @@
             <th class="py-2 pr-3 text-right font-semibold text-primary dark:text-white">Linked</th>
             <th class="py-2 pr-3 text-right font-semibold text-primary dark:text-white">Coverage</th>
             <th class="py-2 pr-3 text-right font-semibold text-primary dark:text-white">Links</th>
-            <th class="py-2 text-right font-semibold text-primary dark:text-white">Confirmed</th>
+            <th class="py-2 pr-3 text-right font-semibold text-primary dark:text-white">High-match</th>
+            <th class="py-2 text-right font-semibold text-primary dark:text-white">High-match %</th>
           </tr>
         </thead>
         <tbody>
+        <tr class="border-b border-outline-variant/20 dark:border-[#334155]">
+          <td class="py-2 pr-3">
+            <div class="font-semibold text-primary dark:text-white">Musnad Ahmad</div>
+            <div class="text-[11px] text-on-surface-variant dark:text-gray-500" dir="rtl">مسند أحمد</div>
+          </td>
+          <td class="py-2 pr-3 text-[11px] text-on-surface-variant dark:text-gray-400">Imam Ahmad bin Hanbal</td>
+          <td class="py-2 pr-3 text-right tabular-nums">26,363</td>
+          <td class="py-2 pr-3 text-right tabular-nums">10,331</td>
+          <td class="py-2 pr-3 text-right">
+            <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300">39.2%</span>
+          </td>
+          <td class="py-2 pr-3 text-right tabular-nums">78,646</td>
+          <td class="py-2 pr-3 text-right tabular-nums">7,694</td>
+          <td class="py-2 text-right tabular-nums">74.5%</td>
+        </tr>
+        <tr class="border-b border-outline-variant/20 dark:border-[#334155]">
+          <td class="py-2 pr-3">
+            <div class="font-semibold text-primary dark:text-white">Al-Mujam al-Kabir</div>
+            <div class="text-[11px] text-on-surface-variant dark:text-gray-500" dir="rtl">المعجم الكبير</div>
+          </td>
+          <td class="py-2 pr-3 text-[11px] text-on-surface-variant dark:text-gray-400">Imam at-Tabarani</td>
+          <td class="py-2 pr-3 text-right tabular-nums">21,850</td>
+          <td class="py-2 pr-3 text-right tabular-nums">4,242</td>
+          <td class="py-2 pr-3 text-right">
+            <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300">19.4%</span>
+          </td>
+          <td class="py-2 pr-3 text-right tabular-nums">41,973</td>
+          <td class="py-2 pr-3 text-right tabular-nums">3,071</td>
+          <td class="py-2 text-right tabular-nums">72.4%</td>
+        </tr>
+        <tr class="border-b border-outline-variant/20 dark:border-[#334155]">
+          <td class="py-2 pr-3">
+            <div class="font-semibold text-primary dark:text-white">Ma&#x27;ani al-Athar</div>
+            <div class="text-[11px] text-on-surface-variant dark:text-gray-500" dir="rtl">معاني الآثار</div>
+          </td>
+          <td class="py-2 pr-3 text-[11px] text-on-surface-variant dark:text-gray-400">Imam at-Tahawi</td>
+          <td class="py-2 pr-3 text-right tabular-nums">7,013</td>
+          <td class="py-2 pr-3 text-right tabular-nums">828</td>
+          <td class="py-2 pr-3 text-right">
+            <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300">11.8%</span>
+          </td>
+          <td class="py-2 pr-3 text-right tabular-nums">9,459</td>
+          <td class="py-2 pr-3 text-right tabular-nums">564</td>
+          <td class="py-2 text-right tabular-nums">68.1%</td>
+        </tr>
+        <tr class="border-b border-outline-variant/20 dark:border-[#334155]">
+          <td class="py-2 pr-3">
+            <div class="font-semibold text-primary dark:text-white">Sahih al-Bukhari</div>
+            <div class="text-[11px] text-on-surface-variant dark:text-gray-500" dir="rtl">صحيح البخاري</div>
+          </td>
+          <td class="py-2 pr-3 text-[11px] text-on-surface-variant dark:text-gray-400">Imam al-Bukhari</td>
+          <td class="py-2 pr-3 text-right tabular-nums">7,008</td>
+          <td class="py-2 pr-3 text-right tabular-nums">3,542</td>
+          <td class="py-2 pr-3 text-right">
+            <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300">50.5%</span>
+          </td>
+          <td class="py-2 pr-3 text-right tabular-nums">24,665</td>
+          <td class="py-2 pr-3 text-right tabular-nums">2,859</td>
+          <td class="py-2 text-right tabular-nums">80.7%</td>
+        </tr>
+        <tr class="border-b border-outline-variant/20 dark:border-[#334155]">
+          <td class="py-2 pr-3">
+            <div class="font-semibold text-primary dark:text-white">Sunan an-Nasa&#x27;i</div>
+            <div class="text-[11px] text-on-surface-variant dark:text-gray-500" dir="rtl">سنن النسائي</div>
+          </td>
+          <td class="py-2 pr-3 text-[11px] text-on-surface-variant dark:text-gray-400">Imam an-Nasa&#x27;i</td>
+          <td class="py-2 pr-3 text-right tabular-nums">5,662</td>
+          <td class="py-2 pr-3 text-right tabular-nums">2,868</td>
+          <td class="py-2 pr-3 text-right">
+            <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300">50.7%</span>
+          </td>
+          <td class="py-2 pr-3 text-right tabular-nums">25,550</td>
+          <td class="py-2 pr-3 text-right tabular-nums">2,311</td>
+          <td class="py-2 text-right tabular-nums">80.6%</td>
+        </tr>
+        <tr class="border-b border-outline-variant/20 dark:border-[#334155]">
+          <td class="py-2 pr-3">
+            <div class="font-semibold text-primary dark:text-white">Sahih Muslim</div>
+            <div class="text-[11px] text-on-surface-variant dark:text-gray-500" dir="rtl">صحيح مسلم</div>
+          </td>
+          <td class="py-2 pr-3 text-[11px] text-on-surface-variant dark:text-gray-400">Imam Muslim</td>
+          <td class="py-2 pr-3 text-right tabular-nums">5,362</td>
+          <td class="py-2 pr-3 text-right tabular-nums">2,890</td>
+          <td class="py-2 pr-3 text-right">
+            <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300">53.9%</span>
+          </td>
+          <td class="py-2 pr-3 text-right tabular-nums">19,372</td>
+          <td class="py-2 pr-3 text-right tabular-nums">2,383</td>
+          <td class="py-2 text-right tabular-nums">82.5%</td>
+        </tr>
+        <tr class="border-b border-outline-variant/20 dark:border-[#334155]">
+          <td class="py-2 pr-3">
+            <div class="font-semibold text-primary dark:text-white">Masabih al-Sunna</div>
+            <div class="text-[11px] text-on-surface-variant dark:text-gray-500" dir="rtl">مصابيح السنة</div>
+          </td>
+          <td class="py-2 pr-3 text-[11px] text-on-surface-variant dark:text-gray-400">Imam al-Baghawi</td>
+          <td class="py-2 pr-3 text-right tabular-nums">4,929</td>
+          <td class="py-2 pr-3 text-right tabular-nums">3,313</td>
+          <td class="py-2 pr-3 text-right">
+            <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300">67.2%</span>
+          </td>
+          <td class="py-2 pr-3 text-right tabular-nums">20,410</td>
+          <td class="py-2 pr-3 text-right tabular-nums">2,891</td>
+          <td class="py-2 text-right tabular-nums">87.3%</td>
+        </tr>
+        <tr class="border-b border-outline-variant/20 dark:border-[#334155]">
+          <td class="py-2 pr-3">
+            <div class="font-semibold text-primary dark:text-white">Sunan Abi Dawud</div>
+            <div class="text-[11px] text-on-surface-variant dark:text-gray-500" dir="rtl">سنن أبي داود</div>
+          </td>
+          <td class="py-2 pr-3 text-[11px] text-on-surface-variant dark:text-gray-400">Imam Abu Dawud</td>
+          <td class="py-2 pr-3 text-right tabular-nums">4,590</td>
+          <td class="py-2 pr-3 text-right tabular-nums">2,230</td>
+          <td class="py-2 pr-3 text-right">
+            <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300">48.6%</span>
+          </td>
+          <td class="py-2 pr-3 text-right tabular-nums">13,764</td>
+          <td class="py-2 pr-3 text-right tabular-nums">1,855</td>
+          <td class="py-2 text-right tabular-nums">83.2%</td>
+        </tr>
         <tr class="border-b border-outline-variant/20 dark:border-[#334155]">
           <td class="py-2 pr-3">
             <div class="font-semibold text-primary dark:text-white">Mishkat al-Masabih</div>
@@ -647,12 +775,73 @@
           </td>
           <td class="py-2 pr-3 text-[11px] text-on-surface-variant dark:text-gray-400">al-Khatib at-Tibrizi</td>
           <td class="py-2 pr-3 text-right tabular-nums">4,428</td>
-          <td class="py-2 pr-3 text-right tabular-nums">4,024</td>
+          <td class="py-2 pr-3 text-right tabular-nums">3,669</td>
           <td class="py-2 pr-3 text-right">
-            <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">90.9%</span>
+            <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">82.9%</span>
           </td>
-          <td class="py-2 pr-3 text-right tabular-nums">9,118</td>
-          <td class="py-2 text-right tabular-nums">78.7%</td>
+          <td class="py-2 pr-3 text-right tabular-nums">21,626</td>
+          <td class="py-2 pr-3 text-right tabular-nums">3,388</td>
+          <td class="py-2 text-right tabular-nums">92.3%</td>
+        </tr>
+        <tr class="border-b border-outline-variant/20 dark:border-[#334155]">
+          <td class="py-2 pr-3">
+            <div class="font-semibold text-primary dark:text-white">Sunan Ibn Majah</div>
+            <div class="text-[11px] text-on-surface-variant dark:text-gray-500" dir="rtl">سنن ابن ماجه</div>
+          </td>
+          <td class="py-2 pr-3 text-[11px] text-on-surface-variant dark:text-gray-400">Imam Ibn Majah</td>
+          <td class="py-2 pr-3 text-right tabular-nums">4,332</td>
+          <td class="py-2 pr-3 text-right tabular-nums">2,165</td>
+          <td class="py-2 pr-3 text-right">
+            <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300">50.0%</span>
+          </td>
+          <td class="py-2 pr-3 text-right tabular-nums">16,907</td>
+          <td class="py-2 pr-3 text-right tabular-nums">1,739</td>
+          <td class="py-2 text-right tabular-nums">80.3%</td>
+        </tr>
+        <tr class="border-b border-outline-variant/20 dark:border-[#334155]">
+          <td class="py-2 pr-3">
+            <div class="font-semibold text-primary dark:text-white">Muntaqa al-Akhbar</div>
+            <div class="text-[11px] text-on-surface-variant dark:text-gray-500" dir="rtl">منتقى الأخبار</div>
+          </td>
+          <td class="py-2 pr-3 text-[11px] text-on-surface-variant dark:text-gray-400">Ibn Taymiyyah</td>
+          <td class="py-2 pr-3 text-right tabular-nums">3,944</td>
+          <td class="py-2 pr-3 text-right tabular-nums">2,170</td>
+          <td class="py-2 pr-3 text-right">
+            <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300">55.0%</span>
+          </td>
+          <td class="py-2 pr-3 text-right tabular-nums">15,078</td>
+          <td class="py-2 pr-3 text-right tabular-nums">1,837</td>
+          <td class="py-2 text-right tabular-nums">84.7%</td>
+        </tr>
+        <tr class="border-b border-outline-variant/20 dark:border-[#334155]">
+          <td class="py-2 pr-3">
+            <div class="font-semibold text-primary dark:text-white">Jami&#x27; at-Tirmidhi</div>
+            <div class="text-[11px] text-on-surface-variant dark:text-gray-500" dir="rtl">جامع الترمذي</div>
+          </td>
+          <td class="py-2 pr-3 text-[11px] text-on-surface-variant dark:text-gray-400">Imam at-Tirmidhi</td>
+          <td class="py-2 pr-3 text-right tabular-nums">3,891</td>
+          <td class="py-2 pr-3 text-right tabular-nums">565</td>
+          <td class="py-2 pr-3 text-right">
+            <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300">14.5%</span>
+          </td>
+          <td class="py-2 pr-3 text-right tabular-nums">3,633</td>
+          <td class="py-2 pr-3 text-right tabular-nums">468</td>
+          <td class="py-2 text-right tabular-nums">82.8%</td>
+        </tr>
+        <tr class="border-b border-outline-variant/20 dark:border-[#334155]">
+          <td class="py-2 pr-3">
+            <div class="font-semibold text-primary dark:text-white">Sunan ad-Darimi</div>
+            <div class="text-[11px] text-on-surface-variant dark:text-gray-500" dir="rtl">سنن الدارمي</div>
+          </td>
+          <td class="py-2 pr-3 text-[11px] text-on-surface-variant dark:text-gray-400">Imam ad-Darimi</td>
+          <td class="py-2 pr-3 text-right tabular-nums">3,367</td>
+          <td class="py-2 pr-3 text-right tabular-nums">1,024</td>
+          <td class="py-2 pr-3 text-right">
+            <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300">30.4%</span>
+          </td>
+          <td class="py-2 pr-3 text-right tabular-nums">9,793</td>
+          <td class="py-2 pr-3 text-right tabular-nums">834</td>
+          <td class="py-2 text-right tabular-nums">81.4%</td>
         </tr>
         <tr class="border-b border-outline-variant/20 dark:border-[#334155]">
           <td class="py-2 pr-3">
@@ -661,12 +850,13 @@
           </td>
           <td class="py-2 pr-3 text-[11px] text-on-surface-variant dark:text-gray-400">Ibn Hibban</td>
           <td class="py-2 pr-3 text-right tabular-nums">2,769</td>
-          <td class="py-2 pr-3 text-right tabular-nums">2,709</td>
+          <td class="py-2 pr-3 text-right tabular-nums">1,086</td>
           <td class="py-2 pr-3 text-right">
-            <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">97.8%</span>
+            <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300">39.2%</span>
           </td>
-          <td class="py-2 pr-3 text-right tabular-nums">9,287</td>
-          <td class="py-2 text-right tabular-nums">64.8%</td>
+          <td class="py-2 pr-3 text-right tabular-nums">10,962</td>
+          <td class="py-2 pr-3 text-right tabular-nums">948</td>
+          <td class="py-2 text-right tabular-nums">87.3%</td>
         </tr>
         <tr class="border-b border-outline-variant/20 dark:border-[#334155]">
           <td class="py-2 pr-3">
@@ -675,12 +865,13 @@
           </td>
           <td class="py-2 pr-3 text-[11px] text-on-surface-variant dark:text-gray-400">Imam an-Nawawi</td>
           <td class="py-2 pr-3 text-right tabular-nums">1,896</td>
-          <td class="py-2 pr-3 text-right tabular-nums">1,828</td>
+          <td class="py-2 pr-3 text-right tabular-nums">1,316</td>
           <td class="py-2 pr-3 text-right">
-            <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">96.4%</span>
+            <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300">69.4%</span>
           </td>
-          <td class="py-2 pr-3 text-right tabular-nums">5,046</td>
-          <td class="py-2 text-right tabular-nums">79.8%</td>
+          <td class="py-2 pr-3 text-right tabular-nums">11,009</td>
+          <td class="py-2 pr-3 text-right tabular-nums">1,234</td>
+          <td class="py-2 text-right tabular-nums">93.8%</td>
         </tr>
         <tr class="border-b border-outline-variant/20 dark:border-[#334155]">
           <td class="py-2 pr-3">
@@ -689,12 +880,13 @@
           </td>
           <td class="py-2 pr-3 text-[11px] text-on-surface-variant dark:text-gray-400">Ibn Khuzaimah</td>
           <td class="py-2 pr-3 text-right tabular-nums">1,808</td>
-          <td class="py-2 pr-3 text-right tabular-nums">1,649</td>
+          <td class="py-2 pr-3 text-right tabular-nums">470</td>
           <td class="py-2 pr-3 text-right">
-            <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">91.2%</span>
+            <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300">26.0%</span>
           </td>
-          <td class="py-2 pr-3 text-right tabular-nums">5,544</td>
-          <td class="py-2 text-right tabular-nums">67.6%</td>
+          <td class="py-2 pr-3 text-right tabular-nums">3,752</td>
+          <td class="py-2 pr-3 text-right tabular-nums">405</td>
+          <td class="py-2 text-right tabular-nums">86.2%</td>
         </tr>
         <tr class="border-b border-outline-variant/20 dark:border-[#334155]">
           <td class="py-2 pr-3">
@@ -703,12 +895,13 @@
           </td>
           <td class="py-2 pr-3 text-[11px] text-on-surface-variant dark:text-gray-400">Imam asy-Syafii</td>
           <td class="py-2 pr-3 text-right tabular-nums">1,800</td>
-          <td class="py-2 pr-3 text-right tabular-nums">1,444</td>
+          <td class="py-2 pr-3 text-right tabular-nums">591</td>
           <td class="py-2 pr-3 text-right">
-            <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">80.2%</span>
+            <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300">32.8%</span>
           </td>
-          <td class="py-2 pr-3 text-right tabular-nums">5,307</td>
-          <td class="py-2 text-right tabular-nums">53.5%</td>
+          <td class="py-2 pr-3 text-right tabular-nums">6,178</td>
+          <td class="py-2 pr-3 text-right tabular-nums">490</td>
+          <td class="py-2 text-right tabular-nums">82.9%</td>
         </tr>
         <tr class="border-b border-outline-variant/20 dark:border-[#334155]">
           <td class="py-2 pr-3">
@@ -717,12 +910,28 @@
           </td>
           <td class="py-2 pr-3 text-[11px] text-on-surface-variant dark:text-gray-400">al-Hafiz Ibn Hajar</td>
           <td class="py-2 pr-3 text-right tabular-nums">1,767</td>
-          <td class="py-2 pr-3 text-right tabular-nums">1,395</td>
+          <td class="py-2 pr-3 text-right tabular-nums">355</td>
           <td class="py-2 pr-3 text-right">
-            <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">78.9%</span>
+            <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300">20.1%</span>
           </td>
-          <td class="py-2 pr-3 text-right tabular-nums">3,989</td>
-          <td class="py-2 text-right tabular-nums">65.7%</td>
+          <td class="py-2 pr-3 text-right tabular-nums">3,680</td>
+          <td class="py-2 pr-3 text-right tabular-nums">302</td>
+          <td class="py-2 text-right tabular-nums">85.1%</td>
+        </tr>
+        <tr class="border-b border-outline-variant/20 dark:border-[#334155]">
+          <td class="py-2 pr-3">
+            <div class="font-semibold text-primary dark:text-white">Muwatta Malik</div>
+            <div class="text-[11px] text-on-surface-variant dark:text-gray-500" dir="rtl">موطأ مالك</div>
+          </td>
+          <td class="py-2 pr-3 text-[11px] text-on-surface-variant dark:text-gray-400">Imam Malik</td>
+          <td class="py-2 pr-3 text-right tabular-nums">1,595</td>
+          <td class="py-2 pr-3 text-right tabular-nums">648</td>
+          <td class="py-2 pr-3 text-right">
+            <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300">40.6%</span>
+          </td>
+          <td class="py-2 pr-3 text-right tabular-nums">6,128</td>
+          <td class="py-2 pr-3 text-right tabular-nums">590</td>
+          <td class="py-2 text-right tabular-nums">91.0%</td>
         </tr>
         <tr class="border-b border-outline-variant/20 dark:border-[#334155]">
           <td class="py-2 pr-3">
@@ -731,12 +940,28 @@
           </td>
           <td class="py-2 pr-3 text-[11px] text-on-surface-variant dark:text-gray-400">Imam al-Bukhari</td>
           <td class="py-2 pr-3 text-right tabular-nums">1,326</td>
-          <td class="py-2 pr-3 text-right tabular-nums">1,104</td>
+          <td class="py-2 pr-3 text-right tabular-nums">366</td>
           <td class="py-2 pr-3 text-right">
-            <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">83.3%</span>
+            <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300">27.6%</span>
           </td>
-          <td class="py-2 pr-3 text-right tabular-nums">3,498</td>
-          <td class="py-2 text-right tabular-nums">52.8%</td>
+          <td class="py-2 pr-3 text-right tabular-nums">2,983</td>
+          <td class="py-2 pr-3 text-right tabular-nums">308</td>
+          <td class="py-2 text-right tabular-nums">84.2%</td>
+        </tr>
+        <tr class="border-b border-outline-variant/20 dark:border-[#334155]">
+          <td class="py-2 pr-3">
+            <div class="font-semibold text-primary dark:text-white">Riyad as-Salihin (Arabic)</div>
+            <div class="text-[11px] text-on-surface-variant dark:text-gray-500" dir="rtl">رياض الصالحين (عربي)</div>
+          </td>
+          <td class="py-2 pr-3 text-[11px] text-on-surface-variant dark:text-gray-400">Imam an-Nawawi</td>
+          <td class="py-2 pr-3 text-right tabular-nums">850</td>
+          <td class="py-2 pr-3 text-right tabular-nums">83</td>
+          <td class="py-2 pr-3 text-right">
+            <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300">9.8%</span>
+          </td>
+          <td class="py-2 pr-3 text-right tabular-nums">525</td>
+          <td class="py-2 pr-3 text-right tabular-nums">77</td>
+          <td class="py-2 text-right tabular-nums">92.8%</td>
         </tr>
         <tr class="border-b border-outline-variant/20 dark:border-[#334155]">
           <td class="py-2 pr-3">
@@ -745,12 +970,28 @@
           </td>
           <td class="py-2 pr-3 text-[11px] text-on-surface-variant dark:text-gray-400">al-Hakim an-Naysaburi</td>
           <td class="py-2 pr-3 text-right tabular-nums">673</td>
-          <td class="py-2 pr-3 text-right tabular-nums">585</td>
+          <td class="py-2 pr-3 text-right tabular-nums">51</td>
           <td class="py-2 pr-3 text-right">
-            <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">86.9%</span>
+            <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300">7.6%</span>
           </td>
-          <td class="py-2 pr-3 text-right tabular-nums">1,848</td>
-          <td class="py-2 text-right tabular-nums">53.8%</td>
+          <td class="py-2 pr-3 text-right tabular-nums">239</td>
+          <td class="py-2 pr-3 text-right tabular-nums">41</td>
+          <td class="py-2 text-right tabular-nums">80.4%</td>
+        </tr>
+        <tr class="border-b border-outline-variant/20 dark:border-[#334155]">
+          <td class="py-2 pr-3">
+            <div class="font-semibold text-primary dark:text-white">Umdat al-Ahkam</div>
+            <div class="text-[11px] text-on-surface-variant dark:text-gray-500" dir="rtl">عمدة الأحكام</div>
+          </td>
+          <td class="py-2 pr-3 text-[11px] text-on-surface-variant dark:text-gray-400">Ibn Daqiq al-&#x27;Id</td>
+          <td class="py-2 pr-3 text-right tabular-nums">414</td>
+          <td class="py-2 pr-3 text-right tabular-nums">266</td>
+          <td class="py-2 pr-3 text-right">
+            <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300">64.3%</span>
+          </td>
+          <td class="py-2 pr-3 text-right tabular-nums">3,155</td>
+          <td class="py-2 pr-3 text-right tabular-nums">245</td>
+          <td class="py-2 text-right tabular-nums">92.1%</td>
         </tr>
         <tr class="border-b border-outline-variant/20 dark:border-[#334155]">
           <td class="py-2 pr-3">
@@ -759,12 +1000,13 @@
           </td>
           <td class="py-2 pr-3 text-[11px] text-on-surface-variant dark:text-gray-400">Imam at-Tirmidhi</td>
           <td class="py-2 pr-3 text-right tabular-nums">402</td>
-          <td class="py-2 pr-3 text-right tabular-nums">382</td>
+          <td class="py-2 pr-3 text-right tabular-nums">151</td>
           <td class="py-2 pr-3 text-right">
-            <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">95.0%</span>
+            <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300">37.6%</span>
           </td>
-          <td class="py-2 pr-3 text-right tabular-nums">1,103</td>
-          <td class="py-2 text-right tabular-nums">74.1%</td>
+          <td class="py-2 pr-3 text-right tabular-nums">930</td>
+          <td class="py-2 pr-3 text-right tabular-nums">125</td>
+          <td class="py-2 text-right tabular-nums">82.8%</td>
         </tr>
         <tr class="border-b border-outline-variant/20 dark:border-[#334155]">
           <td class="py-2 pr-3">
@@ -773,12 +1015,13 @@
           </td>
           <td class="py-2 pr-3 text-[11px] text-on-surface-variant dark:text-gray-400">al-Daraqutni</td>
           <td class="py-2 pr-3 text-right tabular-nums">236</td>
-          <td class="py-2 pr-3 text-right tabular-nums">187</td>
+          <td class="py-2 pr-3 text-right tabular-nums">65</td>
           <td class="py-2 pr-3 text-right">
-            <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">79.2%</span>
+            <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300">27.5%</span>
           </td>
-          <td class="py-2 pr-3 text-right tabular-nums">648</td>
-          <td class="py-2 text-right tabular-nums">53.5%</td>
+          <td class="py-2 pr-3 text-right tabular-nums">537</td>
+          <td class="py-2 pr-3 text-right tabular-nums">54</td>
+          <td class="py-2 text-right tabular-nums">83.1%</td>
         </tr>
         <tr class="border-b border-outline-variant/20 dark:border-[#334155]">
           <td class="py-2 pr-3">
@@ -787,12 +1030,13 @@
           </td>
           <td class="py-2 pr-3 text-[11px] text-on-surface-variant dark:text-gray-400">Imam an-Nawawi</td>
           <td class="py-2 pr-3 text-right tabular-nums">42</td>
-          <td class="py-2 pr-3 text-right tabular-nums">41</td>
+          <td class="py-2 pr-3 text-right tabular-nums">35</td>
           <td class="py-2 pr-3 text-right">
-            <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">97.6%</span>
+            <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">83.3%</span>
           </td>
-          <td class="py-2 pr-3 text-right tabular-nums">144</td>
-          <td class="py-2 text-right tabular-nums">82.9%</td>
+          <td class="py-2 pr-3 text-right tabular-nums">414</td>
+          <td class="py-2 pr-3 text-right tabular-nums">35</td>
+          <td class="py-2 text-right tabular-nums">100.0%</td>
         </tr>
         <tr class="border-b border-outline-variant/20 dark:border-[#334155]">
           <td class="py-2 pr-3">
@@ -801,45 +1045,50 @@
           </td>
           <td class="py-2 pr-3 text-[11px] text-on-surface-variant dark:text-gray-400">—</td>
           <td class="py-2 pr-3 text-right tabular-nums">40</td>
-          <td class="py-2 pr-3 text-right tabular-nums">40</td>
+          <td class="py-2 pr-3 text-right tabular-nums">36</td>
           <td class="py-2 pr-3 text-right">
-            <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">100.0%</span>
+            <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">90.0%</span>
           </td>
-          <td class="py-2 pr-3 text-right tabular-nums">76</td>
-          <td class="py-2 text-right tabular-nums">100.0%</td>
+          <td class="py-2 pr-3 text-right tabular-nums">277</td>
+          <td class="py-2 pr-3 text-right tabular-nums">35</td>
+          <td class="py-2 text-right tabular-nums">97.2%</td>
         </tr>
         <tr class="border-b border-outline-variant/20 dark:border-[#334155]">
           <td class="py-2 pr-3">
-            <div class="font-semibold text-primary dark:text-white">Dehlawi 40 (Shah Waliullah)</div>
-            <div class="text-[11px] text-on-surface-variant dark:text-gray-500" dir="rtl">أربعون الدهلوي</div>
+            <div class="font-semibold text-primary dark:text-white">Forty Hadith of Shah Waliullah</div>
+            <div class="text-[11px] text-on-surface-variant dark:text-gray-500" dir="rtl">أربعون الشاه ولي الله</div>
           </td>
           <td class="py-2 pr-3 text-[11px] text-on-surface-variant dark:text-gray-400">Shah Waliullah al-Dehlawi</td>
           <td class="py-2 pr-3 text-right tabular-nums">40</td>
-          <td class="py-2 pr-3 text-right tabular-nums">23</td>
+          <td class="py-2 pr-3 text-right tabular-nums">2</td>
           <td class="py-2 pr-3 text-right">
-            <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300">57.5%</span>
+            <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300">5.0%</span>
           </td>
-          <td class="py-2 pr-3 text-right tabular-nums">95</td>
-          <td class="py-2 text-right tabular-nums">69.6%</td>
+          <td class="py-2 pr-3 text-right tabular-nums">36</td>
+          <td class="py-2 pr-3 text-right tabular-nums">2</td>
+          <td class="py-2 text-right tabular-nums">100.0%</td>
         </tr>
         </tbody>
         <tfoot>
           <tr class="font-semibold text-primary dark:text-white">
             <td class="py-2 pr-3" colspan="2">Total</td>
-            <td class="py-2 pr-3 text-right tabular-nums">17,227</td>
-            <td class="py-2 pr-3 text-right tabular-nums">15,411</td>
-            <td class="py-2 pr-3 text-right tabular-nums">89.5%</td>
-            <td class="py-2 pr-3 text-right tabular-nums">45,703</td>
-            <td class="py-2 text-right tabular-nums">68.5%</td>
+            <td class="py-2 pr-3 text-right tabular-nums">118,397</td>
+            <td class="py-2 pr-3 text-right tabular-nums">45,358</td>
+            <td class="py-2 pr-3 text-right tabular-nums">38.3%</td>
+            <td class="py-2 pr-3 text-right tabular-nums">351,681</td>
+            <td class="py-2 pr-3 text-right tabular-nums">36,785</td>
+            <td class="py-2 text-right tabular-nums">81.1%</td>
           </tr>
         </tfoot>
       </table>
       <p class="text-[11px] text-on-surface-variant dark:text-gray-500 mt-3">
         <strong>Links</strong> are edges, not hadiths: one compilation hadith may trace to several
-        originals (for example a hadith recorded by both Bukhari and Muslim, plus a parallel in the
-        Sunan), and each edge is recorded separately. <strong>Confirmed</strong> is the share of
-        linked hadiths whose best match met the strict evidence threshold; the remainder are held at
-        “probable” and are listed for review.
+        originals (a hadith recorded by both Bukhari and Muslim, plus a parallel in the Sunan), and
+        each edge is recorded separately. <strong>High-match</strong> counts linked hadiths whose best
+        link is at the <code class="bg-surface-container-low dark:bg-[#0f172a] px-1 rounded text-xs">confirmed</code> tier; the rest are
+        <code class="bg-surface-container-low dark:bg-[#0f172a] px-1 rounded text-xs">probable</code> or <code class="bg-surface-container-low dark:bg-[#0f172a] px-1 rounded text-xs">review</code> and are listed for
+        checking. Editions of the same collection (<code class="bg-surface-container-low dark:bg-[#0f172a] px-1 rounded text-xs">fawaz_*</code>) are not counted
+        as separate collections here &mdash; they are the same text under another edition's numbering.
       </p>
     </div>
 
@@ -850,49 +1099,48 @@
       <ol class="list-decimal ml-5 flex flex-col gap-2">
         <li><strong>Normalise the Arabic.</strong> Diacritics, hamza forms, alef/teh-marbuta variants,
         punctuation and invisible directional marks are folded. Indo-Persian orthography
-        (<code class="bg-surface-container-low dark:bg-[#0f172a] px-1 rounded text-xs">ک ی ہ</code>) is
-        folded to Arabic (<code class="bg-surface-container-low dark:bg-[#0f172a] px-1 rounded text-xs">ك ي ه</code>)
-        — without this, a genuine match can score zero.</li>
+        (<code class="bg-surface-container-low dark:bg-[#0f172a] px-1 rounded text-xs">ک ی ہ</code>) is folded to Arabic (<code class="bg-surface-container-low dark:bg-[#0f172a] px-1 rounded text-xs">ك ي ه</code>)
+        &mdash; without this, a genuine match can score zero.</li>
         <li><strong>Strip editorial apparatus.</strong> Compilers append provenance notes such as
         <span dir="rtl">((متفق عليه))</span> or <span dir="rtl">رواه أبو داود (775)</span>. These are
         removed from the text being matched and parsed separately as a provenance hint.</li>
-        <li><strong>Rare-phrase fingerprinting.</strong> Five-word sequences that are rare across the
-        whole corpus are the fingerprints; common phrases such as
-        <span dir="rtl">صلى الله عليه وسلم</span> carry no signal and are discarded automatically.</li>
-        <li><strong>Score and rank, then guard.</strong> Candidates are ranked by the number of
-        fingerprints found, not by a percentage — a short accidental overlap must not outrank a
-        long genuine one. A minimum evidence floor is required before anything is accepted.</li>
-        <li><strong>Short texts get a different method.</strong> Some collections are maxims of two
-        or three words (<span dir="rtl">الحرب خدعة</span>). Fingerprinting cannot work there, so the
-        content phrase is searched verbatim instead, and coverage for that collection is
-        correspondingly lower.</li>
+        <li><strong>Score the matn.</strong> The matn &mdash; the Prophet's own words, after the chain
+        of narrators &mdash; is compared by overlapping four-word shingles (c4), with a bigram-recall
+        gate (r2) so a few accidental shared words cannot lift a short text. Texts shorter than eight
+        words take a discounted path instead of being trusted at face value.</li>
+        <li><strong>Bucket, then label.</strong> c4 &ge; 0.5, or c4 &ge; 0.3 with r2 &ge; 0.75, is
+        <code class="bg-surface-container-low dark:bg-[#0f172a] px-1 rounded text-xs">confirmed</code>; 0.3&ndash;0.5 is <code class="bg-surface-container-low dark:bg-[#0f172a] px-1 rounded text-xs">probable</code>;
+        below 0.3 is <code class="bg-surface-container-low dark:bg-[#0f172a] px-1 rounded text-xs">review</code>. An edge is kept whatever its bucket &mdash;
+        v8 deletes nothing &mdash; because the bucket drives the label, not the existence of the link.</li>
+        <li><strong>Nothing is promoted by a rule.</strong> Every rematch edge is published as
+        <code class="bg-surface-container-low dark:bg-[#0f172a] px-1 rounded text-xs">review</code> and waits for a human. A shortlist can propose; only a
+        scholar can accept.</li>
       </ol>
       <p class="text-xs"><strong>Translations</strong> are attached by resolving a source hadith to
       its own Arabic edition first, then reading every language at that resolved position. This is
       necessary because language editions of the same collection are not number-aligned: an Urdu
       edition can hold a different hadith at the same number as the Arabic edition. Where the
       Arabic cannot be resolved, no translation is attached.</p>
-      <p class="text-xs">▪ <strong>Duplicate source reconciled</strong> — Dehlawi 40 (Fawaz `ara-dehlawi`) and Shah Waliullah 40 (AhmedBaset `forties/shahwaliullah40`): Identical Arabic in all 40/40 rows; metadata author is “الشاه ولي الدين الدهلوي”. Same book, two files. Counted once.</p>
     </div>
 
     <div class="bg-surface dark:bg-[#1e293b] border border-outline-variant/20 dark:border-[#334155] rounded-xl p-6 flex flex-col gap-3 text-sm text-on-surface-variant dark:text-gray-300">
       <h3 class="font-bold text-primary dark:text-white">What is not linked, and why</h3>
       <p>Coverage varies because the collections themselves differ in kind, not because effort was
       uneven:</p>
-      <p class="text-xs">▪ <strong>Compilations</strong> (Riyad, Mishkat, Bulugh) quote sources
+      <p class="text-xs">▪ <strong>Compilations</strong> (Riyad, Mishkat) quote sources
       near-verbatim, so coverage is high. <strong>Independent musnads</strong> (Ibn Hibban, Ibn
       Khuzaimah, Mustadrak, Daruquthni) narrate through their own chains with their own wording, so
       the matn can differ even where the hadith is the same.</p>
+      <p class="text-xs">▪ <strong>Large musnads</strong> (Musnad Ahmad, al-Mujam al-Kabir) hold
+      tens of thousands of rows with many near-identical repetitions; some rows are linked only at
+      the review tier, and they are kept rather than dropped.</p>
       <p class="text-xs">▪ <strong>Bulugh al-Maram</strong> contains variants and cross-references
-      (“this is a portion of the long hadith mentioned earlier”) rather than standalone hadiths.
+      ("this is a portion of the long hadith mentioned earlier") rather than standalone hadiths.
       Where it cites a hadith by number, that number is recorded as <em>unverified provenance</em>
-      unless the cited text actually contains the matn — those are counted separately and are not
+      unless the cited text actually contains the matn &mdash; those are counted separately and are not
       presented as links.</p>
-      <p class="text-xs">▪ <strong>Dehlawi 40</strong> is a list of maxims rather than full matn, so
-      it will always sit lowest.</p>
       <p class="text-xs">▪ Rows left unlinked are retained in the dataset with an explicit
-      <code class="bg-surface-container-low dark:bg-[#0f172a] px-1 rounded text-xs">unmapped</code>
-      status and are <strong>not</strong> hidden.</p>
+      <code class="bg-surface-container-low dark:bg-[#0f172a] px-1 rounded text-xs">unmapped</code> status and are <strong>not</strong> hidden.</p>
       <p class="text-xs">▪ <strong>Known source gaps.</strong> Some anchor files we hold are partial.
       Sunan Daruquthni is present as a 236-row extract (hadith numbers 1–239, with gaps) while the
       full work numbers some 4,790 entries; Musnad Ahmad's enrichment source covers only a 1,374-row
@@ -911,20 +1159,23 @@
       <p class="text-xs">▪ Every link carries a <strong>confidence tier</strong>
       (<code class="bg-surface-container-low dark:bg-[#0f172a] px-1 rounded text-xs">confirmed</code> /
       <code class="bg-surface-container-low dark:bg-[#0f172a] px-1 rounded text-xs">probable</code> /
-      <code class="bg-surface-container-low dark:bg-[#0f172a] px-1 rounded text-xs">review</code>),
-      the <strong>evidence count</strong> behind it, and the <strong>method</strong> used.</p>
+      <code class="bg-surface-container-low dark:bg-[#0f172a] px-1 rounded text-xs">review</code>), the <strong>c4/r2 score</strong> behind it, and the
+      <strong>method</strong> used.</p>
       <p class="text-xs">▪ Links at <code class="bg-surface-container-low dark:bg-[#0f172a] px-1 rounded text-xs">probable</code>
-      and <code class="bg-surface-container-low dark:bg-[#0f172a] px-1 rounded text-xs">review</code>
-      are the ones most worth your attention. Collections reporting lower confirmed shares
-      (Al-Adab al-Mufrad, Mustadrak, Daruquthni, Musnad Syafii) are the suggested starting point.</p>
-      <p class="text-xs">▪ The full machine-readable mapping is available as
-      <code class="bg-surface-container-low dark:bg-[#0f172a] px-1 rounded text-xs">data/mapping-stats.json</code>
-      with per-collection detail, and the per-collection link files are in the project repository.</p>
+      and <code class="bg-surface-container-low dark:bg-[#0f172a] px-1 rounded text-xs">review</code> are the ones most worth your attention. Collections
+      reporting lower high-match shares are the suggested starting point: Ma&#x27;ani al-Athar and the other independent musnads.</p>
+
+      <p class="text-xs">▪ The map is served as
+      <code class="bg-surface-container-low dark:bg-[#0f172a] px-1 rounded text-xs">links/update_v8/&lt;book&gt;.ndjson</code> with a byte-range index, one
+      target list per hadith, each target <code class="bg-surface-container-low dark:bg-[#0f172a] px-1 rounded text-xs">[book, number, origin, confidence, c4]</code>.
+      The same file feeds the web page and the mobile app.</p>
       <p class="text-xs">▪ Corrections and disagreements are welcome and can be applied per link
-      without re-running the whole pipeline — the mapping is additive and auditable by design.</p>
+      without re-running the whole pipeline &mdash; the mapping is additive and auditable by design.</p>
     </div>
   </section>
 <!-- MAPPING:SECTION:END -->
+
+
 
 
 </main>
