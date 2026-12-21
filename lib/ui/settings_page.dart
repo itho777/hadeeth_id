@@ -13,6 +13,10 @@ import 'profile_page.dart';
 import 'sources_page.dart';
 import 'widgets.dart';
 
+/// Display version, kept in step with pubspec.yaml's `version:` line.
+/// Bump both together: the settings page and any release note read this one.
+const String kAppVersion = 'v1.0.0-beta1';
+
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
 
@@ -583,8 +587,11 @@ class _SettingsPageState extends State<SettingsPage> {
                   const SizedBox(height: 12),
                   Text(
                     t(
-                      'Mobile edition v1.0.0. Reads the same public CDN files and AI scholar endpoint as hadeeth.id. Saved notes stay on this device.',
-                      'Edisi seluler v1.0.0. Membaca berkas CDN dan layanan AI yang sama dengan hadeeth.id. Catatan tersimpan di perangkat ini.',
+                      // The version is the one in pubspec.yaml, kept beside the
+                      // data claim: a reader checking a release needs both the
+                      // build they run and what it reads.
+                      'Mobile edition $kAppVersion. Reads the same public CDN files and AI scholar endpoint as hadeeth.id. Linked editions show a measured confidence label, never a scholar\'s verdict. Saved notes stay on this device.',
+                      'Edisi seluler $kAppVersion. Membaca berkas CDN dan layanan AI yang sama dengan hadeeth.id. Edisi tertaut menampilkan label keyakinan terukur, bukan keputusan ulama. Catatan tersimpan di perangkat ini.',
                       lang,
                     ),
                     style: HText.bodySm.copyWith(
