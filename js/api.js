@@ -121,6 +121,84 @@ function coalesceRuns(entries) {
   return runs;
 }
 
+/**
+ * Collapse the same matn reported under more than one numbering.
+ *
+ * The corpus carries each narration in more than one edition (lidwa and fawaz
+ * number the same hadith differently, and some books repeat a matn verbatim),
+ * so a keyword page can show Bukhari #52 and #54 as two separate results even
+ * though a reader sees one hadith. Key on the matn itself — isnad chain
+ * stripped, diacritics and punctuation removed — and keep the first hit, which
+ * Meilisearch has already ranked highest. Order is preserved, so relevance is
+ * untouched; only exact repeats disappear.
+ */
+function normalizeMatnForHash(text) {
+  let t = String(text || '').toLowerCase();
+  // Isnad prefixes differ per edition and say nothing about the matn.
+  t = t.replace(/^(telah (menceritakan|mengabarkan|memberitakan)[^.]*?[.:]\s*)+/i, '');
+  t = t.replace(/^(حَدَّثَنَا|حَدَّثَنِى|أَخْبَرَنَا|أَخْبَرَنِى|عَنْ|قَالَ)\s*/giu, '');
+  // Arabic diacritics, tatweel, and Qur'anic marks.
+  t = t.replace(/[\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06ed\u0640]/g, '');
+  // Fold the letter forms that the two editions spell differently.
+  t = t.replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
+  // Punctuation, brackets, quote marks, whitespace.
+  t = t.replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  return t.replace(/\s+/g, ' ');
+}
+
+function dedupeByMatn(rows) {
+  const seen = new Set();
+  const out = [];
+  for (const row of rows) {
+    const key = normalizeMatnForHash(row.arabic_text || row.primary_translation);
+    // A row with no text cannot be compared; keep it rather than guess.
+    if (!key) { out.push(row); continue; }
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(row);
+  }
+  return out;
+}
+
+/**
+ * Match the query against the narrator roster.
+ *
+ * Every query token must appear in the narrator's name — matching on any token
+ * alone turns "Abu" into a hundred entity cards. Short tokens are skipped so a
+ * stray "bin" or a single letter does not qualify a narrator by itself, and
+ * tokens below two characters cannot match anything usefully.
+ */
+function matchRawisToQuery(rawisMap, query, maxCards = 3) {
+  const tokens = normalizeMatnForHash(query).split(' ').filter(t => t.length >= 2);
+  if (!tokens.length) return [];
+  // A lone name particle ("Abu", "bin", "Abd") is not a person: matching it
+  // alone would put an arbitrary narrator above real hadith results.
+  const PARTICLES = new Set(['abu', 'abi', 'abd', 'bin', 'ibn', 'bint', 'binti', 'al', 'el', 'dari', 'the', 'and']);
+  if (tokens.length === 1 && (PARTICLES.has(tokens[0]) || tokens[0].length < 4)) return [];
+  const cards = [];
+  for (const id of Object.keys(rawisMap || {})) {
+    const r = rawisMap[id];
+    if (!r) continue;
+    const haystack = normalizeMatnForHash(`${r.en || ''} ${r.ar || ''} ${r.id_name || r.id || ''} ${r.kunyah || ''}`);
+    if (!haystack) continue;
+    if (!tokens.every(tok => haystack.includes(tok))) continue;
+    cards.push({
+      id: String(id),
+      name_en: r.en || r.ar || String(id),
+      name_ar: r.ar || '',
+      grade: r.grade || '',
+      death_ah: r.death_ah || '',
+      counts: r.counts || '',
+      residence: r.residence || '',
+      // Exact-name hits rank above "contains" hits, so "Abu Hurairah" puts the
+      // Companion first rather than a narrator described *from* Abu Hurairah.
+      exact: tokens.every(tok => haystack.split(' ').includes(tok)),
+    });
+  }
+  cards.sort((a, b) => (b.exact - a.exact) || String(a.id).localeCompare(String(b.id)));
+  return cards.slice(0, maxCards);
+}
+
 const HadeethAPI = {
   // R2 is the serving origin. The old logic is kept as localDataUrl so anything
   // not yet migrated (commentaries, editions, topics) still resolves from /data.
@@ -474,6 +552,20 @@ const HadeethAPI = {
     return this.rawisCache;
   },
 
+  /**
+   * Narrators whose name matches every token of the query, ranked and capped.
+   * Backed by the same roster `getActiveRawis()` caches, so a search that
+   * already loaded narrators costs nothing extra.
+   */
+  async matchRawis(query, maxCards = 3) {
+    try {
+      const roster = await this.getActiveRawis();
+      return matchRawisToQuery(roster, query, maxCards);
+    } catch (e) {
+      return [];
+    }
+  },
+
   async getChapters(bookId, datasetId) {
     // Chapters are built from the shipped rows, whose numbering is the lidwa
     // numbering for the nine core books. The old lidwa-chapters files carry the
@@ -804,11 +896,21 @@ const HadeethAPI = {
 
   /**
    * Hybrid keyword + vector search against the `hadiths` Meilisearch index.
-   * Returns rows in the shape renderSearchResults() already consumes.
+   * Returns rows in the shape renderSearchResults() already consumes, with two
+   * extra properties on the array:
+   *
+   *   .totalHits   estimatedTotalHits from Meilisearch — the real number of
+   *                matches, not the page length. `limit` only caps the page.
+   *   .strategy    the matchingStrategy that produced the rows.
+   *
+   * `offset` lets the results page paginate without re-ranking: the same query
+   * with a larger offset is the same search, one page further in.
    */
-  async meiliSearch(query, bookFilter = 'all', limit = 20) {
+  async meiliSearch(query, bookFilter = 'all', limit = 20, options = {}) {
+    const offset = Math.max(0, Number(options.offset) || 0);
+    const wantSemantic = options.semantic !== false;
     let vector = null;
-    if (MEILI_CONFIG.semanticEnabled) {
+    if (wantSemantic && MEILI_CONFIG.semanticEnabled) {
       try {
         vector = await this.embedQuery(query);
       } catch (e) {
@@ -825,13 +927,20 @@ const HadeethAPI = {
         // soon as that token hits.
         matchingStrategy,
         attributesToHighlight: ['text_ar', 'text_id', 'text_en'],
-        // Hybrid fuses keyword ranking with bge-m3 cosine ranking. Leave
-        // these out when the embedder is down: Meili then does plain search.
-        ...(vector ? {
-          vector,
-          hybrid: { embedder: 'default', semanticRatio: MEILI_CONFIG.semanticRatio },
-        } : {}),
+        // Ask for the real total, not the page length.
+        attributesToRetrieve: [
+          'id', 'source', 'source_label', 'collection', 'hadith_number',
+          'text_ar', 'text_id', 'text_en', 'grade',
+          'book_title_en', 'book_title_id',
+        ],
       };
+      if (offset) body.offset = offset;
+      // Hybrid fuses keyword ranking with bge-m3 cosine ranking. Leave
+      // these out when the embedder is down: Meili then does plain search.
+      if (vector) {
+        body.vector = vector;
+        body.hybrid = { embedder: 'default', semanticRatio: MEILI_CONFIG.semanticRatio };
+      }
       if (bookFilter && bookFilter !== 'all') {
         body.filter = `collection = "${bookFilter}"`;
       }
@@ -851,45 +960,86 @@ const HadeethAPI = {
         },
         MEILI_CONFIG.timeoutMs
       );
-      if (!res.ok) throw new Error(`Meilisearch HTTP ${res.status}`);
-      return (await res.json()).hits || [];
+      if (!res.ok) {
+        // Keep the body: Meili names the real cause ("Cannot find embedder
+        // with name `default`"), and that text is what tells the caller the
+        // semantic index is not built rather than that the query failed.
+        let body = '';
+        try { body = (await res.text()).slice(0, 300); } catch (e2) { /* ignore */ }
+        const err = new Error(`Meilisearch HTTP ${res.status}${body ? ': ' + body : ''}`);
+        err.status = res.status;
+        throw err;
+      }
+      const data = await res.json();
+      return {
+        hits: Array.isArray(data.hits) ? data.hits : [],
+        total: Number.isFinite(data.estimatedTotalHits) ? data.estimatedTotalHits
+             : Number.isFinite(data.totalHits) ? data.totalHits
+             : (Array.isArray(data.hits) ? data.hits.length : 0),
+      };
     };
 
-    let hits;
+    let page;
+    let strategy = 'all';
+    let hybridRejected = null;
     try {
-      hits = await request('all');
+      page = await request(strategy);
     } catch (e) {
       if (!vector) throw e;
-      // No embedder on the index yet: drop to keyword search and stop
-      // paying for a hybrid request that will keep failing.
+      // The index has no embedder configured (or it is mid-rebuild). Meili
+      // answers 400 "Cannot find embedder with name `default`". Drop to keyword
+      // search, but REPORT it: silently serving keyword rows under a Semantic
+      // label is the exact dishonesty this path exists to prevent.
       MEILI_CONFIG.semanticEnabled = false;
       vector = null;
+      hybridRejected = String((e && e.message) || e);
       console.warn('Hybrid search unavailable, using keyword search:', e);
-      hits = await request('all');
+      page = await request(strategy);
     }
     // `all` is precise but unforgiving on a long query; `frequency` drops the
     // fewest words instead of falling back to `last`, which matches everything.
-    if (hits.length === 0 && String(query).trim().split(/\s+/).length > 1) {
-      hits = await request('frequency');
+    if (page.hits.length === 0 && String(query).trim().split(/\s+/).length > 1) {
+      strategy = 'frequency';
+      page = await request(strategy);
     }
 
-    return hits.map(hit => ({
-      id: hit.id,
-      book_slug: hit.collection,
-      book_name: hit.book_title_en || hit.book_title_id || hit.collection,
-      hadith_number: hit.hadith_number,
-      reference: `#${hit.hadith_number}`,
-      arabic_text: hit.text_ar || '',
-      primary_translation: hit.text_id || hit.text_en || '',
-      english_text: hit.text_en || '',
-      indonesian_text: hit.text_id || '',
-      grade: hit.grade || '',
-      grade_en: hit.grade || '',
-      grade_id: hit.grade || '',
-      source: hit.source,
-      source_label: hit.source_label,
-      collection: hit.collection,
-    }));
+    // Drop rows that carry no matn at all: they are index noise and cannot be
+    // rendered, so counting them in the total would overstate what a reader sees.
+    const mapped = page.hits
+      .map(hit => ({
+        id: hit.id,
+        book_slug: hit.collection,
+        book_name: hit.book_title_en || hit.book_title_id || hit.collection,
+        hadith_number: hit.hadith_number,
+        reference: `#${hit.hadith_number}`,
+        arabic_text: hit.text_ar || '',
+        primary_translation: hit.text_id || hit.text_en || '',
+        english_text: hit.text_en || '',
+        indonesian_text: hit.text_id || '',
+        grade: hit.grade || '',
+        grade_en: hit.grade || '',
+        grade_id: hit.grade || '',
+        source: hit.source,
+        source_label: hit.source_label,
+        collection: hit.collection,
+        // `<em>`-marked fragments for the fields the query matched. Rendered
+        // with escaping, so a highlight can never inject markup.
+        formatted: hit._formatted ? {
+          arabic: hit._formatted.text_ar || '',
+          indonesian: hit._formatted.text_id || '',
+          english: hit._formatted.text_en || '',
+        } : null,
+      }))
+      .filter(row => row.arabic_text || row.primary_translation);
+
+    const deduped = dedupeByMatn(mapped);
+
+    deduped.totalHits = page.total;
+    deduped.strategy = strategy;
+    // Surfaced so search() can report "semantic unavailable" honestly instead
+    // of presenting keyword rows as a semantic answer.
+    deduped.hybridRejected = hybridRejected;
+    return deduped;
   },
 
   /**
@@ -1005,16 +1155,27 @@ const HadeethAPI = {
    *
    * @param {string} preferred 'semantic' | 'keyword' (legacy value 'exact' accepted)
    */
-  async search(query, bookFilter = 'all', limit = 20, preferred = 'semantic') {
+  async search(query, bookFilter = 'all', limit = 20, preferred = 'keyword', options = {}) {
     if (!query || !query.trim()) return [];
     const q = query.trim();
     const want = preferred === 'keyword' || preferred === 'exact' ? 'keyword' : 'semantic';
+    const offset = Math.max(0, Number(options.offset) || 0);
 
     const engines = {
       semantic: () => this.semanticSearch(q, bookFilter, limit),
       keyword: async () => {
-        const hits = await this.meiliSearch(q, bookFilter, limit);
-        if (!hits || !hits.length) throw new Error('keyword engine returned no results');
+        // Keyword mode never embeds the query: the user asked for words, and a
+        // hybrid request would fuse in vector neighbours they did not request.
+        const hits = await this.meiliSearch(q, bookFilter, limit, {
+          offset,
+          semantic: want === 'semantic',
+        });
+        if (!hits || !hits.length) {
+          const err = new Error('no lexical candidates');
+          err.code = 'NO_LEXICAL_CANDIDATES';
+          err.totalHits = hits ? hits.totalHits : 0;
+          throw err;
+        }
         return hits;
       },
       algolia: () => this.algoliaSearch(q, bookFilter, limit),
@@ -1038,7 +1199,7 @@ const HadeethAPI = {
     let lexicalCandidates = null;
     if (want === 'semantic') {
       try {
-        lexicalCandidates = ((await this.meiliSearch(q, bookFilter, limit)) || []).length;
+        lexicalCandidates = ((await this.meiliSearch(q, bookFilter, limit, { semantic: true })) || []).length;
       } catch (err) {
         // Keyword tier unreachable: fail open rather than blank the page on a
         // Meilisearch outage. The gate is a quality filter, not a dependency.
@@ -1047,6 +1208,15 @@ const HadeethAPI = {
     }
 
     for (const tier of order) {
+      // Keyword mode is a promise, not a preference. When the user selected
+      // Keyword and the lexical engine found nothing, running the semantic
+      // engine instead would answer a question they did not ask — and on this
+      // corpus gibberish has a *higher* vector score than real words, so the
+      // "fallback" reliably invents results. Stop and report the empty set.
+      if (tier !== want && want === 'keyword') {
+        attempts.push({ tier, ok: false, note: 'skipped: keyword mode is not cross-fallen-back' });
+        continue;
+      }
       if (tier === 'semantic' && lexicalCandidates === 0) {
         attempts.push({ tier, ok: false, note: 'no lexical candidates' });
         continue;
@@ -1054,14 +1224,28 @@ const HadeethAPI = {
       try {
         const hits = await engines[tier]();
         if (hits && hits.length) {
-          attempts.push({ tier, ok: true, count: hits.length });
+          // Semantic mode asked for a hybrid answer. If the index has no
+          // embedder, meiliSearch fell back to keyword and said so — those rows
+          // are keyword results and must be labelled that way.
+          const degraded = tier === 'semantic' && hits.hybridRejected;
+          const servedTier = degraded ? 'keyword' : tier;
+          attempts.push({
+            tier: servedTier,
+            ok: true,
+            count: hits.length,
+            ...(degraded ? { note: `semantic unavailable: ${hits.hybridRejected}` } : {}),
+          });
           hits.searchMeta = {
-            method: tier,
-            label: META[tier].label,
-            engine: META[tier].engine,
+            method: servedTier,
+            label: META[servedTier].label,
+            engine: META[servedTier].engine,
             primary: want,
-            fellBack: tier !== want,
+            fellBack: servedTier !== want,
+            degradedFrom: degraded ? 'semantic' : null,
+            degradeReason: degraded ? hits.hybridRejected : null,
             lexicalCandidates,
+            totalHits: Number.isFinite(hits.totalHits) ? hits.totalHits : hits.length,
+            offset,
             attempts,
           };
           return hits;
@@ -1072,18 +1256,40 @@ const HadeethAPI = {
       }
     }
 
-    // Last resort: basic keyword scan over the local index.
-    const local = (await this.fallbackLocalSearch(q, bookFilter)) || [];
-    attempts.push({ tier: 'basic', ok: local.length > 0, count: local.length });
-    local.searchMeta = {
-      method: 'basic',
-      label: META.basic.label,
-      engine: META.basic.engine,
+    // Last resort: basic keyword scan over the local index. Only in semantic
+    // mode — in keyword mode it is the same promise the Meilisearch tier kept.
+    if (want === 'semantic') {
+      const local = (await this.fallbackLocalSearch(q, bookFilter)) || [];
+      attempts.push({ tier: 'basic', ok: local.length > 0, count: local.length });
+      local.searchMeta = {
+        method: 'basic',
+        label: META.basic.label,
+        engine: META.basic.engine,
+        primary: want,
+        fellBack: true,
+        offset: 0,
+        totalHits: local.length,
+        attempts,
+      };
+      return local;
+    }
+
+    // Honest empty result for keyword mode: no rows, and a note that names the
+    // reason so the UI can offer the semantic engine as an explicit choice.
+    const empty = [];
+    empty.searchMeta = {
+      method: 'keyword',
+      label: META.keyword.label,
+      engine: META.keyword.engine,
       primary: want,
-      fellBack: true,
+      fellBack: false,
+      empty: true,
+      reason: 'no lexical candidates',
+      offset,
+      totalHits: 0,
       attempts,
     };
-    return local;
+    return empty;
   },
 
   /**

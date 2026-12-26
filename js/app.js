@@ -998,7 +998,7 @@ function initSearch() {
     }
 
     const bookFilter = document.getElementById('search-kitab-filter')?.value || 'all';
-    const preferred = document.querySelector('input[name="search_type"]:checked')?.value || 'semantic';
+    const preferred = document.querySelector('input[name="search_type"]:checked')?.value || 'keyword';
     const preferredLabel = (preferred === 'keyword' || preferred === 'exact') ? 'Keyword' : 'Semantic';
 
     resultsDiv.classList.remove('hidden');
@@ -1013,8 +1013,14 @@ function initSearch() {
     resultsDiv.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 
     if (window.HadeethAPI) {
-      const results = await window.HadeethAPI.search(query, bookFilter, 20, preferred);
-      renderSearchResults(results, query, resultsDiv);
+      // Narrator cards sit above the hadith list, so they are fetched
+      // alongside the search rather than after it: a query naming a narrator
+      // ("Abu Hurairah") should lead with the person, not only with hadiths.
+      const [results, narrators] = await Promise.all([
+        window.HadeethAPI.search(query, bookFilter, 20, preferred),
+        window.HadeethAPI.matchRawis(query, 3).catch(() => []),
+      ]);
+      renderSearchResults(results, query, resultsDiv, narrators);
     }
   };
 
@@ -1036,22 +1042,73 @@ function initSearch() {
 }
 
 /**
+ * Escape a string, then turn the search engine's own <em> markers into
+ * <mark>. Meilisearch returns highlighted fragments as HTML, so the only safe
+ * order is: escape everything, then re-introduce the two tags we allow.
+ */
+function highlightHtml(fragment) {
+  return escapeHtml(String(fragment || ''))
+    .replace(/&lt;em&gt;/g, '<mark class="bg-sunan-emerald/25 text-inherit rounded px-0.5">')
+    .replace(/&lt;\/em&gt;/g, '</mark>');
+}
+
+/** Visible text with any highlight markup removed, for length checks. */
+function plainText(fragment) {
+  return String(fragment || '').replace(/<\/?em>/g, '');
+}
+
+/**
  * Render Search Results Cards
  */
-function renderSearchResults(results, query, container) {
+function renderSearchResults(results, query, container, narrators = []) {
   const meta = (results && results.searchMeta) || null;
+  // Narrator cards render above hadith results, and also on their own when the
+  // query names a narrator but matches no matn.
+  const narratorHtml = (narrators || []).map(n => `
+    <a href="profile-detail.html?id=rawi_${encodeURIComponent(n.id)}" class="block bg-surface dark:bg-[#1e293b] border border-secondary/30 dark:border-[#10b981]/30 rounded-xl p-4 hover:border-secondary/70 dark:hover:border-[#10b981]/70 transition-all shadow-sm">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <span class="material-symbols-outlined text-secondary dark:text-[#10b981]">person</span>
+          <div class="min-w-0">
+            <p class="text-sm font-bold text-primary dark:text-white truncate">${escapeHtml(n.name_en)}</p>
+            <p class="text-[11px] text-outline dark:text-gray-400 truncate">
+              ${escapeHtml([n.grade, n.death_ah && `${n.death_ah}`, n.counts].filter(v => v && v !== '-').join(' · '))}
+            </p>
+          </div>
+        </div>
+        <span class="text-xs text-secondary dark:text-[#10b981] font-semibold whitespace-nowrap">Narrator &rarr;</span>
+      </div>
+    </a>
+  `).join('');
+
   if (!results || results.length === 0) {
     const tried = meta && meta.attempts && meta.attempts.length
       ? meta.attempts.map(t => `${t.tier}${t.ok ? ' ✓' : ' ✗'}`).join(' → ')
       : '';
+    // Keyword mode found nothing. Offer the semantic engine as an explicit
+    // choice instead of running it silently behind the reader's back.
+    const offerSemantic = meta && meta.method === 'keyword' && !meta.fellBack;
     container.innerHTML = `
+      ${narratorHtml ? `<div class="flex flex-col gap-2">${narratorHtml}</div>` : ''}
       <div class="p-8 text-center bg-surface dark:bg-[#1e293b] rounded-xl border border-outline-variant/20 dark:border-[#334155]">
         <span class="material-symbols-outlined text-outline dark:text-gray-500 text-4xl">search_off</span>
         <h3 class="mt-2 font-bold text-primary dark:text-white">No results found for "${escapeHtml(query)}"</h3>
         <p class="text-xs text-outline dark:text-gray-400 mt-1">Try searching by keyword like 'niat', 'intention', 'revelation', or Hadith number like '1'</p>
+        ${offerSemantic ? `
+          <p class="text-xs text-outline dark:text-gray-400 mt-3">Tidak ada hasil kata kunci — coba mode Semantik.</p>
+          <button type="button" id="search-try-semantic" class="mt-2 bg-primary dark:bg-[#10b981] text-on-primary dark:text-black px-4 py-1.5 rounded-full font-label-sm text-label-sm hover:opacity-90 transition-opacity">Cari dengan Semantik</button>
+        ` : ''}
         ${tried ? `<p class="text-[11px] text-outline/80 dark:text-gray-500 mt-2">Methods tried: ${escapeHtml(tried)}</p>` : ''}
       </div>
     `;
+    const trySem = document.getElementById('search-try-semantic');
+    if (trySem) {
+      trySem.addEventListener('click', () => {
+        const semRadio = document.querySelector('input[name="search_type"][value="semantic"]');
+        if (semRadio) semRadio.checked = true;
+        document.getElementById('search-btn')?.click();
+      });
+    }
     return;
   }
 
@@ -1068,15 +1125,26 @@ function renderSearchResults(results, query, container) {
     return { text: generic + (meta.fellBack ? ' (fallback)' : ''), cls: base + tone };
   })();
   const engineNote = meta
-    ? `${meta.label} via ${meta.engine}${meta.fellBack ? ' — selected method unavailable' : ''}`
+    ? `${meta.label} via ${meta.engine}`
+      + (meta.fellBack ? ' — selected method unavailable' : '')
+      + (meta.degradedFrom ? ' — semantic index has no embedder configured yet' : '')
     : '';
+
+  // Report the engine's own total, not the page length: a 20-row page out of
+  // 363 matches must not say "Found 20".
+  const pageSize = results.length;
+  const total = meta && Number.isFinite(meta.totalHits) ? meta.totalHits : pageSize;
+  const countLabel = total > pageSize
+    ? `Found ${pageSize} of ${total} matches`
+    : `Found ${pageSize} match${pageSize === 1 ? '' : 'es'}`;
 
   let html = `
     <div class="flex items-center justify-between px-2 mb-1 gap-3">
-      <span class="text-xs font-bold uppercase tracking-wider text-secondary dark:text-[#10b981]">Found ${results.length} match${results.length === 1 ? '' : 'es'}</span>
+      <span class="text-xs font-bold uppercase tracking-wider text-secondary dark:text-[#10b981]">${countLabel}</span>
       <span class="${badge.cls}" title="${escapeHtml(engineNote)}">${escapeHtml(badge.text)}</span>
     </div>
     ${meta ? `<p class="px-2 mb-2 text-[11px] text-outline dark:text-gray-500">${escapeHtml(engineNote)}</p>` : ''}
+    ${narratorHtml ? `<div class="flex flex-col gap-2 mb-1">${narratorHtml}</div>` : ''}
     <div class="flex flex-col gap-4">
   `;
 
@@ -1087,6 +1155,13 @@ function renderSearchResults(results, query, container) {
     const hadithNum = res.hadith_number || res.id;
     const gradeEn = res.grade_en || res.grade || 'Not recorded';
     const gradeId = res.grade_id || 'Tidak tercatat';
+
+    // Highlighted fragments come from the engine; fall back to the plain text
+    // when the field did not match (Meilisearch only marks matched attributes).
+    const arFrag = (res.formatted && res.formatted.arabic) || arabicText;
+    const trFrag = (res.formatted && (res.formatted.indonesian || res.formatted.english)) || englishText;
+    const arPlain = plainText(arFrag);
+    const trPlain = plainText(trFrag);
 
     html += `
       <div class="bg-surface dark:bg-[#1e293b] border border-outline-variant/20 dark:border-[#334155] rounded-xl p-5 hover:border-secondary/50 dark:hover:border-[#10b981]/50 transition-all shadow-sm flex flex-col gap-3">
@@ -1102,8 +1177,8 @@ function renderSearchResults(results, query, container) {
             View Detail &rarr;
           </a>
         </div>
-        ${arabicText ? `<p class="font-arabic-body text-lg text-primary dark:text-white text-right leading-relaxed" dir="rtl">${escapeHtml(arabicText.substring(0, 300))}${arabicText.length > 300 ? '...' : ''}</p>` : ''}
-        <p class="text-sm text-on-surface-variant dark:text-gray-300 leading-relaxed">${escapeHtml(englishText.substring(0, 250))}${englishText.length > 250 ? '...' : ''}</p>
+        ${arPlain ? `<p class="font-arabic-body text-lg text-primary dark:text-white text-right leading-relaxed" dir="rtl">${highlightHtml(arFrag)}${arPlain.length > 300 ? '...' : ''}</p>` : ''}
+        <p class="text-sm text-on-surface-variant dark:text-gray-300 leading-relaxed">${highlightHtml(trFrag)}${trPlain.length > 250 ? '...' : ''}</p>
       </div>
     `;
   });
