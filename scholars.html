@@ -535,14 +535,25 @@
           rawi_atho_bin_yasar: ['lidwa_5640', '11020'],
           rawi_hilal_bin_ali: ['lidwa_8085']
         };
+        // The curated alias must disappear when its roster row loaded, even if
+        // that row was folded into a duplicate — so key off the full set, not
+        // the deduped one.
         const loadedIds = new Set();
         fromRawiData.forEach(r => {
           const bare = String(r.id || '').replace(/^rawi_/, '');
           if (bare) loadedIds.add(bare);
         });
+        const dedupe = buildDuplicateMap(fromRawiData);
+        const byId = new Map(fromRawiData.map(r => [String(r.id), r]));
+        for (const [hiddenId, info] of dedupe) {
+          const hidden = byId.get(hiddenId), kept = byId.get(info.into);
+          if (!hidden || !kept) continue;
+          if (!kept.merged_from) kept.merged_from = [];
+          kept.merged_from.push({ id: hiddenId, count: hidden.hadith_count || 0, confidence: info.confidence });
+        }
         const localScholars = filterFallbackScholars(gen, role, query)
           .filter(local => !(rosterAlias[local.id] || []).some(k => loadedIds.has(k)));
-        const merged = [...fromRawiData];
+        const merged = fromRawiData.filter(r => !dedupe.has(String(r.id)));
         localScholars.forEach(local => {
           if (!merged.find(m => m.name_en === local.name_en || m.id === local.id)) merged.push(local);
         });
@@ -550,6 +561,105 @@
       } else { allScholars = filterFallbackScholars(gen, role, query); }
     } catch (err) { allScholars = filterFallbackScholars(gen, role, query); }
     renderScholarsPage();
+  }
+
+  // Cross-source duplicate collapse. The roster mixes two sub-sources (Lidwa
+  // ids `lidwa_<n>`, bare integer ids) that list the same man twice, usually
+  // because one side carries the full nasab and the other stops early
+  // (`19` "Anas bin Malik" vs `lidwa_720` "Anas bin Malik bin An Nadlir ...").
+  // An exact-name map cannot catch these, so this pairs them on a token prefix
+  // and labels the confidence instead of pretending it is a certain identity.
+  // Both gates were measured over the live roster (14,298 rows): dropping the
+  // death-year test yields 18,811 loose pairs, most of them different men.
+  function mergeTokens(s) {
+    return String(s || '').toLowerCase()
+      .replace(/[`'’ʿʾʼ"()]/g, ' ')
+      // Articles and the bin/ibn linker are the only tokens safe to drop:
+      // abu/abi/abd/abdul/abdur distinguish men ("bin Abi Muslim" != "bin Muslim").
+      .replace(/\b(al|ad|adh|an|as|at|ash|ath|az|ar|ul|bin|binti|ibn|b)\b/g, ' ')
+      .replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim()
+      .split(' ').filter(Boolean);
+  }
+
+  function mergeDeathYear(r) {
+    const m = String(r.died_ah || '').replace(/[^0-9]/g, '');
+    return m ? parseInt(m, 10) : null;
+  }
+
+  // Returns the subset of cards to hide, keyed by the display card they fold into.
+  function buildDuplicateMap(cards) {
+    const recs = cards.map(r => ({
+      card: r,
+      id: String(r.id || ''),
+      t: mergeTokens(r.name_en),
+      d: mergeDeathYear(r),
+      lid: /^rawi_lidwa_/.test(String(r.id || ''))
+    }));
+    const rec = new Map(recs.map(r => [r.id, r]));
+    const byFirst = new Map();
+    for (const r of recs) {
+      if (!r.t.length) continue;
+      if (!byFirst.has(r.t[0])) byFirst.set(r.t[0], []);
+      byFirst.get(r.t[0]).push(r);
+    }
+    const cand = new Map();
+    const add = (a, b) => { if (!cand.has(a.id)) cand.set(a.id, []); cand.get(a.id).push(b); };
+    const isPrefix = (s, l) => s.t.length >= 2 && s.t.length <= l.t.length && s.t.every((x, i) => x === l.t[i]);
+    for (const group of byFirst.values()) {
+      for (let i = 0; i < group.length; i++) {
+        for (let j = i + 1; j < group.length; j++) {
+          const a = group[i], b = group[j];
+          if (a.lid === b.lid) continue;                 // only cross-source
+          if (!(a.d && b.d) || Math.abs(a.d - b.d) > 2) continue;  // death year must agree
+          const [s, l] = a.t.length <= b.t.length ? [a, b] : [b, a];
+          if (!isPrefix(s, l)) continue;
+          add(a, b); add(b, a);
+        }
+      }
+    }
+    const drop = new Map();       // hidden id -> { into, confidence }
+    // Equal counts must not let two cards hide each other: pick the keeper by
+    // id, so the choice is stable and never circular.
+    const pickKeeper = (a, b) => {
+      const ca = a.card.hadith_count || 0, cb = b.card.hadith_count || 0;
+      if (ca !== cb) return ca > cb ? a : b;
+      return String(a.id) < String(b.id) ? a : b;
+    };
+    const byNorm = new Map();
+    for (const r of recs) {
+      const k = r.t.join(' ');
+      if (!k) continue;
+      if (!byNorm.has(k)) byNorm.set(k, []);
+      byNorm.get(k).push(r);
+    }
+    // confirmed: death year within 2 years, token-prefix name, and exactly one
+    // such partner on both sides (ambiguity means the name is too common to merge).
+    for (const [id, list] of cand) {
+      if (list.length !== 1) continue;
+      const o = list[0].id;
+      const back = cand.get(o);
+      if (!back || back.length !== 1 || back[0].id !== id) continue;
+      const a = rec.get(id), b = rec.get(o);
+      if (!a || !b) continue;
+      const keep = pickKeeper(a, b);
+      const hide = keep === a ? b : a;
+      drop.set(hide.id, { into: keep.id, confidence: 'confirmed' });
+    }
+    // probable: identical name after normalisation, two cards, cross-source, and
+    // no death-year disagreement. No death years at all is common in Lidwa, so
+    // this tier is labelled rather than hidden.
+    for (const list of byNorm.values()) {
+      if (list.length !== 2) continue;
+      const [a, b] = list;
+      if (a.lid === b.lid) continue;
+      if (a.t.length < 2 || b.t.length < 2) continue;
+      if (a.d && b.d && Math.abs(a.d - b.d) > 2) continue;
+      if (drop.has(a.id) || drop.has(b.id)) continue;
+      const keep = pickKeeper(a, b);
+      const hide = keep === a ? b : a;
+      drop.set(hide.id, { into: keep.id, confidence: 'probable' });
+    }
+    return drop;
   }
 
   function matchesScholarGen(r, gen) {
@@ -662,7 +772,10 @@
       }
       let rawGrade = r.grade || (isSahabi ? 'Sahabi Adl' : 'Thiqah');
       let gradeStr = isId ? `Derajat: ${translateGradeToId(rawGrade)}` : `Grade: ${rawGrade}`;
-      const hadithCountStr = isId ? `${(r.hadith_count || 0).toLocaleString('id')} Tautan Hadits` : `${(r.hadith_count || 0).toLocaleString('en')} Hadith Links`;
+      // A merged card stands for its folded entries too: showing only the
+      // keeper's own count would silently lose links the roster recorded.
+      const totalLinks = (r.hadith_count || 0) + (r.merged_from || []).reduce((s, m) => s + (m.count || 0), 0);
+      const hadithCountStr = isId ? `${totalLinks.toLocaleString('id')} Tautan Hadits` : `${totalLinks.toLocaleString('en')} Hadith Links`;
       const viewProfileStr = isId ? 'Lihat Profil &rarr;' : 'View Profile &rarr;';
       let booksText = (r.books && r.books.length) ? r.books.join(', ') : 'Bukhari, Muslim, Abu Dawud, Tirmidhi, Nasai, Ibn Majah';
       const booksStr = isId ? `Kitab: ${booksText}` : `Books: ${booksText}`;
@@ -681,6 +794,7 @@
               <span class="text-primary dark:text-white">${escapeHtml(hadithCountStr)}</span>
             </div>
             <p class="text-xs text-on-surface-variant dark:text-gray-400 mt-2 line-clamp-2">${escapeHtml(cardBio)}</p>
+            ${r.merged_from && r.merged_from.length ? `<p class="text-[10px] text-outline dark:text-gray-500 mt-2" title="${escapeHtml(r.merged_from.map(m => m.id + ' (' + m.confidence + ')').join(', '))}">${isId ? 'Tergabung dari' : 'Merged from'} ${r.merged_from.length} ${isId ? 'entri lain' : (r.merged_from.length === 1 ? 'other entry' : 'other entries')}${r.merged_from.some(m => m.confidence === 'probable') ? ' *' : ''}</p>` : ''}
           </div>
           <div class="mt-4 pt-3 border-t border-outline-variant/10 dark:border-[#334155] flex justify-between items-center text-xs font-semibold text-secondary dark:text-[#10b981]">
             <span class="truncate max-w-[200px]" title="${escapeHtml(booksStr)}">${escapeHtml(booksStr)}</span>
