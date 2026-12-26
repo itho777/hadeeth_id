@@ -4,17 +4,113 @@ window.RAWI_OVERRIDES = {
  "_generated_by": "scripts/build_rawi_overrides.py",
  "_source": "roster.ndjson",
  "ar": {
+  "lidwa_1372": [
+   "الحكم بن عتيبة",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_1382": [
+   "الحكم بن نافع أبو اليمان",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_1548": [
+   "الفضل بن دكين أبو نعيم",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_1973": [
+   "بهز بن أسد",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_2009": [
+   "ثابت بن أسلم البناني",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_2122": [
+   "جرير بن عبد الحميد",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_2187": [
+   "جندب بن جنادة أبو ذر الغفاري",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_2491": [
+   "حماد بن زيد بن درهم",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_2492": [
+   "حماد بن سلمة بن دينار",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_2531": [
+   "حميد بن أبي حميد الطويل",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_2840": [
+   "ذكوان أبو صالح السمان",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_2969": [
+   "روح بن عبادة",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_3036": [
+   "زهير بن حرب أبو خيثمة",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_3044": [
+   "زهير بن معاوية",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_3122": [
+   "زيد بن أسلم",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_3260": [
+   "سعد بن مالك بن سنان أبو سعيد الخدري",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_3299": [
+   "سعيد بن المسيب",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_3307": [
+   "سعيد بن جبير",
+   "canonical table (death-year verified)"
+  ],
   "lidwa_3443": [
    "سفيان بن عيينة",
-   "canonical form (source: canonical list, death-year verified)"
+   "canonical table (death-year verified)"
   ],
   "lidwa_3629": [
    "سليمان بن مهران الأعمش",
-   "canonical form (source: canonical list, death-year verified)"
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_3638": [
+   "سماك بن حرب",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_3687": [
+   "سهيل بن أبي صالح",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_3792": [
+   "شريك بن عبد الله النخعي",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_3825": [
+   "شقيق بن سلمة أبو وائل",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_4002": [
+   "طاووس بن كيسان",
+   "canonical table (death-year verified)"
   ],
   "lidwa_4049": [
-   "أمّ المؤمنين عائشة بنت أبي بكر الصديق",
-   "donor 53 — own ar empty"
+   "عائشة بنت أبي بكر الصديق",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_4099": [
+   "عامر بن شراحيل الشعبي",
+   "canonical table (death-year verified)"
   ],
   "lidwa_4396": [
    "أبو هريرة",
@@ -22,35 +118,183 @@ window.RAWI_OVERRIDES = {
   ],
   "lidwa_4533": [
    "عبد الرزاق بن همام الصنعاني",
-   "canonical form (source: canonical list, death-year verified)"
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_4548": [
+   "عبد الصمد بن عبد الوارث",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_4716": [
+   "عبد الله بن المبارك",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_4798": [
+   "عبد الله بن ذكوان أبو الزناد",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_4820": [
+   "عبد الله بن زيد أبو قلابة",
+   "canonical table (death-year verified)"
   ],
   "lidwa_4883": [
    "عبد الله بن عباس بن عبد المطلب",
-   "canonical form (source: canonical list, death-year verified)"
+   "canonical table (death-year verified)"
   ],
   "lidwa_4967": [
    "عبد الله بن عمر بن الخطاب",
    "donor 18 — own ar carries the nisba al-Numayri (عبد الله بن عمر النميري)"
   ],
+  "lidwa_4980": [
+   "عبد الله بن عمرو بن العاص",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_5021": [
+   "عبد الله بن قيس أبو موسى الأشعري",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_5033": [
+   "عبد الله بن لهيعة",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_5079": [
+   "عبد الله بن مسعود",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_5085": [
+   "عبد الله بن مسلمة القعنبي",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_5128": [
+   "عبد الله بن نمير",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_5147": [
+   "عبد الله بن وهب",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_5551": [
+   "عثمان بن محمد بن أبي شيبة",
+   "canonical table (death-year verified)"
+  ],
   "lidwa_5594": [
    "عروة بن الزبير بن العوام",
-   "canonical form (source: canonical list, death-year verified)"
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_5703": [
+   "عكرمة مولى ابن عباس",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_6123": [
+   "عمرو بن دينار",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_6155": [
+   "عمرو بن عبد الله أبو إسحاق السبيعي",
+   "canonical table (death-year verified)"
   ],
   "lidwa_6458": [
    "قتادة بن دعامة السدوسي",
-   "canonical form (source: canonical list, death-year verified)"
+   "canonical table (death-year verified)"
   ],
   "lidwa_6460": [
    "قتيبة بن سعيد",
-   "canonical form (source: canonical list, death-year verified)"
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_6641": [
+   "الليث بن سعد",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_6715": [
+   "مجاهد بن جبر",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_6811": [
+   "محمد بن إسحاق بن يسار",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_6852": [
+   "محمد بن العلاء أبو كريب",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_6861": [
+   "محمد بن المثنى أبو موسى العنزي",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_6879": [
+   "محمد بن بشار بندار",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_7016": [
+   "محمد بن سيرين",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_7225": [
+   "محمد بن عمرو بن علقمة",
+   "canonical table (death-year verified)"
   ],
   "lidwa_7272": [
    "محمد بن مسلم بن عبيد الله بن شهاب الزهري",
-   "canonical form (source: canonical list, death-year verified)"
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_7426": [
+   "مسدد بن مسرهد",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_7430": [
+   "مسروق بن الأجدع",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_746": [
+   "أيوب بن أبي تميمة السختياني",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_7633": [
+   "معمر بن راشد",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_7673": [
+   "منصور بن المعتمر",
+   "canonical table (death-year verified)"
   ],
   "lidwa_7863": [
    "نافع مولى ابن عمر",
-   "canonical form (source: canonical list, death-year verified)"
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_8055": [
+   "هشام بن عروة بن الزبير",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_8062": [
+   "هشيم بن بشير",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_8097": [
+   "همام بن يحيى بن دينار",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_8101": [
+   "هند بنت أبي أمية أم سلمة",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_8153": [
+   "وضاح بن عبد الله أبو عوانة",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_823": [
+   "إبراهيم بن سعد بن إبراهيم",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_8617": [
+   "يونس بن محمد بن مسلم",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_8621": [
+   "يونس بن يزيد الأيلي",
+   "canonical table (death-year verified)"
+  ],
+  "lidwa_982": [
+   "إسرائيل بن يونس بن أبي إسحاق",
+   "canonical table (death-year verified)"
   ]
  },
  "cleanup": {
@@ -1644,5 +1888,12 @@ window.RAWI_OVERRIDES = {
   }
  },
  "merge": {},
- "name": {}
+ "name": {
+  "lidwa_1131": "Nama tidak diketahui (perawi tidak teridentifikasi)",
+  "lidwa_7783": "Rawi terputus (sanad tidak tersambung)"
+ },
+ "transparent": {
+  "lidwa_1131": true,
+  "lidwa_7783": true
+ }
 };

@@ -5380,8 +5380,27 @@ window.applyRawiOverrides = function (list) {
     if (keys.some(function (k) { return hidden[k]; })) return;
     keys.forEach(function (k) {
       if (ov.ar && ov.ar[k]) r.name_ar = ov.ar[k][0];
-      if (ov.name && ov.name[k]) r.name_en = ov.name[k];
-      if (ov.cleanup && ov.cleanup[k] && r.name_en === ov.cleanup[k]) r.name_en = ov.cleanup[k];
+      // A placeholder has no person behind it, so it gets no Arabic — its own
+      // `ar` field holds the Indonesian label, which must not be shown as if
+      // it were the Arabic name. Clear it instead.
+      if (ov.transparent && ov.transparent[k]) r.name_ar = '';
+      // name: a Lidwa placeholder label ("Nama tidak diketahui") or a curated
+      // display name. Set both fields the card reads so the label shows in
+      // either language mode.
+      if (ov.name && ov.name[k]) { r.name_en = ov.name[k]; r.name_id = ov.name[k]; }
+      // cleanup: punctuation only. Apply it to a field only when that field is
+      // the same name as the cleaned value once spacing/punctuation is
+      // ignored — so a genuine rename can never land here, and the Indonesian
+      // field is left alone when it differs from the Latin one.
+      if (ov.cleanup && ov.cleanup[k]) {
+        var norm = function (s) { return String(s || '').replace(/[\s(;]/g, ''); };
+        var want = norm(ov.cleanup[k]);
+        ['name_en', 'name_id'].forEach(function (f) {
+          if (typeof r[f] === 'string' && norm(r[f]) === want && r[f] !== ov.cleanup[k]) {
+            r[f] = ov.cleanup[k];
+          }
+        });
+      }
     });
     // A folded record hands its link count to the keeper, so the card's total
     // stays true. The keeper keeps its own name — never a synthesised one.

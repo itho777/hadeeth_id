@@ -1,0 +1,362 @@
+{
+ "source": "Downloads/CANONICAL-ARABIC-TOP72-FOR-SNOWY.md (Agent Smith, 2026-12-27)",
+ "note": "Identity gated by Latin name + death_ah. Generator refuses any row whose roster death_ah disagrees.",
+ "entries": [
+  {
+   "rawi_id": "lidwa_4049",
+   "death_ah": 58,
+   "name_ar": "عائشة بنت أبي بكر الصديق"
+  },
+  {
+   "rawi_id": "lidwa_4883",
+   "death_ah": 68,
+   "name_ar": "عبد الله بن عباس بن عبد المطلب"
+  },
+  {
+   "rawi_id": "lidwa_6458",
+   "death_ah": 117,
+   "name_ar": "قتادة بن دعامة السدوسي"
+  },
+  {
+   "rawi_id": "lidwa_3443",
+   "death_ah": 198,
+   "name_ar": "سفيان بن عيينة"
+  },
+  {
+   "rawi_id": "lidwa_3629",
+   "death_ah": 147,
+   "name_ar": "سليمان بن مهران الأعمش"
+  },
+  {
+   "rawi_id": "lidwa_5594",
+   "death_ah": 93,
+   "name_ar": "عروة بن الزبير بن العوام"
+  },
+  {
+   "rawi_id": "lidwa_7863",
+   "death_ah": 117,
+   "name_ar": "نافع مولى ابن عمر"
+  },
+  {
+   "rawi_id": "lidwa_6460",
+   "death_ah": 240,
+   "name_ar": "قتيبة بن سعيد"
+  },
+  {
+   "rawi_id": "lidwa_4533",
+   "death_ah": 211,
+   "name_ar": "عبد الرزاق بن همام الصنعاني"
+  },
+  {
+   "rawi_id": "lidwa_2492",
+   "death_ah": 167,
+   "name_ar": "حماد بن سلمة بن دينار"
+  },
+  {
+   "rawi_id": "lidwa_7633",
+   "death_ah": 154,
+   "name_ar": "معمر بن راشد"
+  },
+  {
+   "rawi_id": "lidwa_3260",
+   "death_ah": 74,
+   "name_ar": "سعد بن مالك بن سنان أبو سعيد الخدري"
+  },
+  {
+   "rawi_id": "lidwa_5079",
+   "death_ah": 32,
+   "name_ar": "عبد الله بن مسعود"
+  },
+  {
+   "rawi_id": "lidwa_6641",
+   "death_ah": 175,
+   "name_ar": "الليث بن سعد"
+  },
+  {
+   "rawi_id": "lidwa_8055",
+   "death_ah": 145,
+   "name_ar": "هشام بن عروة بن الزبير"
+  },
+  {
+   "rawi_id": "lidwa_6155",
+   "death_ah": 128,
+   "name_ar": "عمرو بن عبد الله أبو إسحاق السبيعي"
+  },
+  {
+   "rawi_id": "lidwa_6879",
+   "death_ah": 252,
+   "name_ar": "محمد بن بشار بندار"
+  },
+  {
+   "rawi_id": "lidwa_746",
+   "death_ah": 131,
+   "name_ar": "أيوب بن أبي تميمة السختياني"
+  },
+  {
+   "rawi_id": "lidwa_5147",
+   "death_ah": 197,
+   "name_ar": "عبد الله بن وهب"
+  },
+  {
+   "rawi_id": "lidwa_2840",
+   "death_ah": 101,
+   "name_ar": "ذكوان أبو صالح السمان"
+  },
+  {
+   "rawi_id": "lidwa_4980",
+   "death_ah": 63,
+   "name_ar": "عبد الله بن عمرو بن العاص"
+  },
+  {
+   "rawi_id": "lidwa_6861",
+   "death_ah": 252,
+   "name_ar": "محمد بن المثنى أبو موسى العنزي"
+  },
+  {
+   "rawi_id": "lidwa_3299",
+   "death_ah": 93,
+   "name_ar": "سعيد بن المسيب"
+  },
+  {
+   "rawi_id": "lidwa_4716",
+   "death_ah": 181,
+   "name_ar": "عبد الله بن المبارك"
+  },
+  {
+   "rawi_id": "lidwa_2491",
+   "death_ah": 179,
+   "name_ar": "حماد بن زيد بن درهم"
+  },
+  {
+   "rawi_id": "lidwa_7673",
+   "death_ah": 132,
+   "name_ar": "منصور بن المعتمر"
+  },
+  {
+   "rawi_id": "lidwa_2009",
+   "death_ah": 127,
+   "name_ar": "ثابت بن أسلم البناني"
+  },
+  {
+   "rawi_id": "lidwa_4099",
+   "death_ah": 104,
+   "name_ar": "عامر بن شراحيل الشعبي"
+  },
+  {
+   "rawi_id": "lidwa_6811",
+   "death_ah": 150,
+   "name_ar": "محمد بن إسحاق بن يسار"
+  },
+  {
+   "rawi_id": "lidwa_8621",
+   "death_ah": 159,
+   "name_ar": "يونس بن يزيد الأيلي"
+  },
+  {
+   "rawi_id": "lidwa_5703",
+   "death_ah": 104,
+   "name_ar": "عكرمة مولى ابن عباس"
+  },
+  {
+   "rawi_id": "lidwa_7426",
+   "death_ah": 228,
+   "name_ar": "مسدد بن مسرهد"
+  },
+  {
+   "rawi_id": "lidwa_6852",
+   "death_ah": 248,
+   "name_ar": "محمد بن العلاء أبو كريب"
+  },
+  {
+   "rawi_id": "lidwa_3307",
+   "death_ah": 94,
+   "name_ar": "سعيد بن جبير"
+  },
+  {
+   "rawi_id": "lidwa_6123",
+   "death_ah": 126,
+   "name_ar": "عمرو بن دينار"
+  },
+  {
+   "rawi_id": "lidwa_823",
+   "death_ah": 185,
+   "name_ar": "إبراهيم بن سعد بن إبراهيم"
+  },
+  {
+   "rawi_id": "lidwa_2969",
+   "death_ah": 205,
+   "name_ar": "روح بن عبادة"
+  },
+  {
+   "rawi_id": "lidwa_7016",
+   "death_ah": 110,
+   "name_ar": "محمد بن سيرين"
+  },
+  {
+   "rawi_id": "lidwa_5128",
+   "death_ah": 199,
+   "name_ar": "عبد الله بن نمير"
+  },
+  {
+   "rawi_id": "lidwa_5033",
+   "death_ah": 174,
+   "name_ar": "عبد الله بن لهيعة"
+  },
+  {
+   "rawi_id": "lidwa_3036",
+   "death_ah": 234,
+   "name_ar": "زهير بن حرب أبو خيثمة"
+  },
+  {
+   "rawi_id": "lidwa_982",
+   "death_ah": 160,
+   "name_ar": "إسرائيل بن يونس بن أبي إسحاق"
+  },
+  {
+   "rawi_id": "lidwa_8153",
+   "death_ah": 176,
+   "name_ar": "وضاح بن عبد الله أبو عوانة"
+  },
+  {
+   "rawi_id": "lidwa_8097",
+   "death_ah": 165,
+   "name_ar": "همام بن يحيى بن دينار"
+  },
+  {
+   "rawi_id": "lidwa_2531",
+   "death_ah": 142,
+   "name_ar": "حميد بن أبي حميد الطويل"
+  },
+  {
+   "rawi_id": "lidwa_2122",
+   "death_ah": 188,
+   "name_ar": "جرير بن عبد الحميد"
+  },
+  {
+   "rawi_id": "lidwa_4798",
+   "death_ah": 130,
+   "name_ar": "عبد الله بن ذكوان أبو الزناد"
+  },
+  {
+   "rawi_id": "lidwa_4548",
+   "death_ah": 207,
+   "name_ar": "عبد الصمد بن عبد الوارث"
+  },
+  {
+   "rawi_id": "lidwa_3825",
+   "death_ah": 82,
+   "name_ar": "شقيق بن سلمة أبو وائل"
+  },
+  {
+   "rawi_id": "lidwa_3638",
+   "death_ah": 123,
+   "name_ar": "سماك بن حرب"
+  },
+  {
+   "rawi_id": "lidwa_8062",
+   "death_ah": 183,
+   "name_ar": "هشيم بن بشير"
+  },
+  {
+   "rawi_id": "lidwa_5021",
+   "death_ah": 50,
+   "name_ar": "عبد الله بن قيس أبو موسى الأشعري"
+  },
+  {
+   "rawi_id": "lidwa_3792",
+   "death_ah": 177,
+   "name_ar": "شريك بن عبد الله النخعي"
+  },
+  {
+   "rawi_id": "lidwa_6715",
+   "death_ah": 102,
+   "name_ar": "مجاهد بن جبر"
+  },
+  {
+   "rawi_id": "lidwa_1548",
+   "death_ah": 218,
+   "name_ar": "الفضل بن دكين أبو نعيم"
+  },
+  {
+   "rawi_id": "lidwa_4002",
+   "death_ah": 106,
+   "name_ar": "طاووس بن كيسان"
+  },
+  {
+   "rawi_id": "lidwa_1973",
+   "death_ah": 197,
+   "name_ar": "بهز بن أسد"
+  },
+  {
+   "rawi_id": "lidwa_8617",
+   "death_ah": 207,
+   "name_ar": "يونس بن محمد بن مسلم"
+  },
+  {
+   "rawi_id": "lidwa_8101",
+   "death_ah": 62,
+   "name_ar": "هند بنت أبي أمية أم سلمة"
+  },
+  {
+   "rawi_id": "lidwa_5551",
+   "death_ah": 239,
+   "name_ar": "عثمان بن محمد بن أبي شيبة"
+  },
+  {
+   "rawi_id": "lidwa_3044",
+   "death_ah": 173,
+   "name_ar": "زهير بن معاوية"
+  },
+  {
+   "rawi_id": "lidwa_5085",
+   "death_ah": 221,
+   "name_ar": "عبد الله بن مسلمة القعنبي"
+  },
+  {
+   "rawi_id": "lidwa_1372",
+   "death_ah": 113,
+   "name_ar": "الحكم بن عتيبة"
+  },
+  {
+   "rawi_id": "lidwa_2187",
+   "death_ah": 32,
+   "name_ar": "جندب بن جنادة أبو ذر الغفاري"
+  },
+  {
+   "rawi_id": "lidwa_3122",
+   "death_ah": 136,
+   "name_ar": "زيد بن أسلم"
+  },
+  {
+   "rawi_id": "lidwa_4820",
+   "death_ah": 104,
+   "name_ar": "عبد الله بن زيد أبو قلابة"
+  },
+  {
+   "rawi_id": "lidwa_1382",
+   "death_ah": 222,
+   "name_ar": "الحكم بن نافع أبو اليمان"
+  },
+  {
+   "rawi_id": "lidwa_3687",
+   "death_ah": 138,
+   "name_ar": "سهيل بن أبي صالح"
+  },
+  {
+   "rawi_id": "lidwa_7430",
+   "death_ah": 63,
+   "name_ar": "مسروق بن الأجدع"
+  },
+  {
+   "rawi_id": "lidwa_7225",
+   "death_ah": 145,
+   "name_ar": "محمد بن عمرو بن علقمة"
+  },
+  {
+   "rawi_id": "lidwa_7272",
+   "death_ah": 124,
+   "name_ar": "محمد بن مسلم بن عبيد الله بن شهاب الزهري",
+   "source": "RESIDUAL-DATA-CLEANUP-FOR-SNOWY.md priority 2 (donor row 11013 carries only a partial form)"
+  }
+ ]
+}

@@ -64,27 +64,17 @@ SIBLING = {
 }
 # The Ibn Abbas donor above is not usable (it is a descendant), so the row takes
 # the canonical short form instead. Recorded as data, with its source stated.
-# Entries from Downloads/CANONICAL-ARABIC-TOP18-FOR-SNOWY.md (Agent Smith,
-# 2026-12-27). Identity gate: Latin name AND death_ah must match the roster row,
-# and the script refuses to emit an entry whose row disagrees.
-CANON_AR = {
-    "lidwa_4883": "عبد الله بن عباس بن عبد المطلب",
-    "lidwa_6458": "قتادة بن دعامة السدوسي",
-    "lidwa_3443": "سفيان بن عيينة",
-    "lidwa_3629": "سليمان بن مهران الأعمش",
-    "lidwa_5594": "عروة بن الزبير بن العوام",
-    "lidwa_7863": "نافع مولى ابن عمر",
-    "lidwa_6460": "قتيبة بن سعيد",
-    "lidwa_4533": "عبد الرزاق بن همام الصنعاني",
-    # From Downloads/RESIDUAL-DATA-CLEANUP-FOR-SNOWY.md, Priority 2: the donor row
-    # 11013 carries only "ابن شهاب الزهري, محمد بن مسلم" — a partial form. The
-    # spec states the canonical full nasab, so that is what the override uses.
-    "lidwa_7272": "محمد بن مسلم بن عبيد الله بن شهاب الزهري",
-}
-# death_ah the identity check expects, per Smith's table.
-CANON_DEATH = {
-    "lidwa_6458": 117, "lidwa_3443": 198, "lidwa_3629": 147, "lidwa_5594": 93,
-    "lidwa_7863": 117, "lidwa_6460": 240, "lidwa_4533": 211, "lidwa_7272": 124,
+CANON_FILE = os.path.join(ROOT, "data", "rawis", "canonical_arabic.json")
+
+# Rows whose name is a Lidwa placeholder, not a person: they carry real corpus
+# references (17 + 14 in bukhari alone) so hiding them would drop real links,
+# and their `ar` field holds the Indonesian label, so the Arabic slot is wrong.
+# Label them honestly instead of inventing a name.
+PLACEHOLDER = {
+    "lidwa_1131": {"name_id": "Nama tidak diketahui (perawi tidak teridentifikasi)",
+                   "why": "Lidwa placeholder; ar field held the Indonesian label; 1,604 links"},
+    "lidwa_7783": {"name_id": "Rawi terputus (sanad tidak tersambung)",
+                   "why": "Lidwa placeholder; ar field held the Indonesian label; 1,462 links"},
 }
 
 
@@ -151,23 +141,37 @@ def main():
     by_id = {r["rawi_id"]: r for r in rows}
     print(f"roster rows: {len(rows)}")
 
-    name, ar, merge, hide, cleanup = {}, {}, {}, {}, {}
+    name, ar, merge, hide, cleanup, clear_ar = {}, {}, {}, {}, {}, {}
 
-    # ---- 1. Arabic donors -------------------------------------------------
+    # ---- 1. Arabic: canonical table + sibling donors ----------------------
+    # The canonical table is data, not code: it is read from a file that records
+    # its own provenance, and every entry is gated on the roster's death year so
+    # a wrong id can never silently rename a man.
+    canon = {}
+    if os.path.exists(CANON_FILE):
+        for e in json.load(open(CANON_FILE, encoding="utf-8"))["entries"]:
+            canon[e["rawi_id"]] = (e["name_ar"], e["death_ah"])
+        print(f"canonical table: {len(canon)} entries")
+    else:
+        print(f"WARNING: {CANON_FILE} missing")
+
     donors = {}
-    for rid in list(SIBLING) + [k for k in CANON_AR if k not in SIBLING]:
+    for rid in list(SIBLING) + [k for k in canon if k not in SIBLING]:
         src, why = SIBLING.get(rid, (None, ""))
         if rid not in by_id:
             print(f"  SKIP {rid}: not in roster")
             continue
-        if rid in CANON_AR:
+        if rid in canon:
             row = by_id[rid]
-            want = CANON_DEATH.get(rid)
+            want = canon[rid][1]
             got = dyear(row)
             if want is not None and got is not None and want != got:
                 print(f"  REFUSE {rid}: death_ah {got} != canonical {want}")
                 continue
-            donors[rid] = (CANON_AR[rid], "canonical form (source: canonical list, death-year verified)")
+            if want is not None and got is None:
+                print(f"  REFUSE {rid}: roster has no death year to check against {want}")
+                continue
+            donors[rid] = (canon[rid][0], "canonical table (death-year verified)")
             continue
         d = by_id.get(src)
         if not d:
@@ -238,11 +242,22 @@ def main():
         if fixed and fixed != t.strip():
             cleanup[r["rawi_id"]] = fixed
 
+    # ---- 4. placeholder narrators -----------------------------------------
+    # "Nama tidak diketahui" / "Rawi terputus" are Lidwa's own labels, not
+    # names. They keep their links; the label says plainly what they are, and
+    # they get no Arabic because there is no person to transliterate.
+    for rid, spec in PLACEHOLDER.items():
+        if rid in by_id:
+            name[rid] = spec["name_id"]
+            clear_ar[rid] = True
+            print(f"placeholder labelled: {rid} — {spec['why']}")
+
     # ---- emit ------------------------------------------------------------
     payload = {
         "_generated_by": "scripts/build_rawi_overrides.py",
         "_source": os.path.basename(ROSTER),
         "ar": ar, "merge": merge, "hide": hide, "name": name, "cleanup": cleanup,
+        "transparent": clear_ar,
     }
     with open(OUT, "w", encoding="utf-8", newline="\n") as f:
         f.write("// Generated by scripts/build_rawi_overrides.py — do not hand-edit.\n")
@@ -263,6 +278,13 @@ def main():
     assert all(k in by_id for k in hide), "hide key not in roster"
     assert all(k in by_id for k in cleanup), "cleanup key not in roster"
     assert all(k in by_id for k in merge), "merge key not in roster"
+    assert all(k in by_id for k in name), "name key not in roster"
+    assert all(k in by_id for k in clear_ar), "transparent key not in roster"
+    # A canonical entry must never be silently dropped: every table row that
+    # passed the death gate has to appear in the emitted ar map.
+    gated = [k for k in canon if k in by_id]
+    dropped = [k for k in gated if k not in ar]
+    assert not dropped, f"canonical rows gated but not emitted: {dropped[:5]}"
     visible_shykh = [r["rawi_id"] for r in rows
                      if SHYKH_LATIN.search(latin(r["en"])) and r["rawi_id"] not in hide]
     assert not visible_shykh, f"Shykh rows still visible: {visible_shykh[:5]}"
