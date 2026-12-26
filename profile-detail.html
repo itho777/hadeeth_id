@@ -150,52 +150,6 @@
 
   </div>
 
-  <!-- AUTHOR SPECIAL BOX -->
-  <div id="author-spec-box" class="hidden bg-gradient-to-br from-primary via-[#0f172a] to-[#1e293b] text-white rounded-2xl p-6 md:p-8 shadow-md border border-slate-700/60 relative overflow-hidden">
-    <div class="absolute -right-16 -top-16 w-64 h-64 rounded-full bg-sunan-emerald/10 blur-3xl pointer-events-none"></div>
-
-    <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6 relative z-10">
-      <!-- Left text area -->
-      <div class="flex flex-col gap-2 max-w-xl">
-        <span class="bg-[#10b981] text-black text-[10px] uppercase font-extrabold px-3 py-1 rounded-md tracking-wider self-start">
-          <span data-lang-en>Author & Collector Statistics</span>
-          <span data-lang-id style="display:none">Statistik Kolektor & Penulis</span>
-        </span>
-        <h2 class="text-xl md:text-2xl font-bold tracking-tight text-white mt-1">
-          <span data-lang-en>Compendiums Authored & Erudition</span>
-          <span data-lang-id style="display:none">Karya Kitab & Keahlian Hadits</span>
-        </h2>
-        <p id="author-spec-desc" class="text-xs md:text-sm text-gray-300 leading-relaxed">
-          Imam al-Bukhari evaluated over 600,000 oral traditions with complete chains of narration over 16 years, selecting 7,563 authentic Hadiths for Sahih al-Bukhari.
-        </p>
-      </div>
-
-      <!-- Right 3-box statistics grid -->
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 w-full lg:w-auto shrink-0">
-        <div class="bg-white/5 dark:bg-slate-800/40 p-4 rounded-xl border border-white/10 backdrop-blur-md flex flex-col justify-center items-center text-center min-w-[140px]">
-          <span id="author-spec-memorized" class="text-2xl md:text-3xl font-extrabold text-[#10b981] tracking-tight">600,000</span>
-          <span class="text-[10px] uppercase tracking-wider text-gray-300 font-semibold mt-1">
-            <span data-lang-en>Hadiths Examined</span>
-            <span data-lang-id style="display:none">Hadits Diuji & Diteliti</span>
-          </span>
-        </div>
-        <div class="bg-white/5 dark:bg-slate-800/40 p-4 rounded-xl border border-white/10 backdrop-blur-md flex flex-col justify-center items-center text-center min-w-[140px]">
-          <span id="author-spec-compiled" class="text-2xl md:text-3xl font-extrabold text-[#10b981] tracking-tight">7,563</span>
-          <span class="text-[10px] uppercase tracking-wider text-gray-300 font-semibold mt-1">
-            <span data-lang-en>Sahih Compiled</span>
-            <span data-lang-id style="display:none">Shahih Dihimpun</span>
-          </span>
-        </div>
-        <div class="bg-white/5 dark:bg-slate-800/40 p-4 rounded-xl border border-white/10 backdrop-blur-md flex flex-col justify-center items-center text-center min-w-[140px]">
-          <span id="author-spec-books" class="text-2xl md:text-3xl font-extrabold text-[#10b981] tracking-tight">3+</span>
-          <span class="text-[10px] uppercase tracking-wider text-gray-300 font-semibold mt-1">
-            <span data-lang-en>Major Books</span>
-            <span data-lang-id style="display:none">Kitab Utama</span>
-          </span>
-        </div>
-      </div>
-    </div>
-  </div>
 
   <!-- SECTION 1: HADITH DISTRIBUTION PER BOOK (Requirement 6) -->
   <div class="bg-surface dark:bg-[#1e293b] border border-outline-variant/30 dark:border-[#334155] rounded-2xl p-6 md:p-8 flex flex-col gap-6 shadow-sm">
@@ -214,10 +168,10 @@
       <div class="p-4 bg-surface-container-low/40 dark:bg-[#0f172a] rounded-xl border border-outline-variant/10 dark:border-[#334155] flex flex-col gap-2">
         <div class="flex justify-between items-center text-xs font-bold">
           <span class="text-primary dark:text-white">Sahih al-Bukhari</span>
-          <span id="cnt-bukhari" class="text-secondary dark:text-[#10b981]">81 Hadiths</span>
+          <span id="cnt-bukhari" class="text-secondary dark:text-[#10b981]">—</span>
         </div>
         <div class="w-full bg-surface-container-high dark:bg-[#1e293b] h-2.5 rounded-full overflow-hidden">
-          <div id="bar-bukhari" class="bg-sunan-emerald dark:bg-[#10b981] h-full" style="width: 75%;"></div>
+          <div id="bar-bukhari" class="bg-sunan-emerald dark:bg-[#10b981] h-full" style="width: 0%;"></div>
         </div>
       </div>
 
@@ -225,10 +179,10 @@
       <div class="p-4 bg-surface-container-low/40 dark:bg-[#0f172a] rounded-xl border border-outline-variant/10 dark:border-[#334155] flex flex-col gap-2">
         <div class="flex justify-between items-center text-xs font-bold">
           <span class="text-primary dark:text-white">Sahih Muslim</span>
-          <span id="cnt-muslim" class="text-secondary dark:text-[#10b981]">93 Hadiths</span>
+          <span id="cnt-muslim" class="text-secondary dark:text-[#10b981]">—</span>
         </div>
         <div class="w-full bg-surface-container-high dark:bg-[#1e293b] h-2.5 rounded-full overflow-hidden">
-          <div id="bar-muslim" class="bg-sunan-emerald dark:bg-[#10b981] h-full" style="width: 85%;"></div>
+          <div id="bar-muslim" class="bg-sunan-emerald dark:bg-[#10b981] h-full" style="width: 0%;"></div>
         </div>
       </div>
 
@@ -236,10 +190,10 @@
       <div class="p-4 bg-surface-container-low/40 dark:bg-[#0f172a] rounded-xl border border-outline-variant/10 dark:border-[#334155] flex flex-col gap-2">
         <div class="flex justify-between items-center text-xs font-bold">
           <span class="text-primary dark:text-white">Sunan Abu Dawood</span>
-          <span id="cnt-abudawood" class="text-secondary dark:text-[#10b981]">112 Hadiths</span>
+          <span id="cnt-abudawood" class="text-secondary dark:text-[#10b981]">—</span>
         </div>
         <div class="w-full bg-surface-container-high dark:bg-[#1e293b] h-2.5 rounded-full overflow-hidden">
-          <div id="bar-abudawood" class="bg-musnad-indigo dark:bg-[#10b981] h-full" style="width: 90%;"></div>
+          <div id="bar-abudawood" class="bg-musnad-indigo dark:bg-[#10b981] h-full" style="width: 0%;"></div>
         </div>
       </div>
 
@@ -247,10 +201,10 @@
       <div class="p-4 bg-surface-container-low/40 dark:bg-[#0f172a] rounded-xl border border-outline-variant/10 dark:border-[#334155] flex flex-col gap-2">
         <div class="flex justify-between items-center text-xs font-bold">
           <span class="text-primary dark:text-white">Jami' al-Tirmidhi</span>
-          <span id="cnt-tirmidhi" class="text-secondary dark:text-[#10b981]">78 Hadiths</span>
+          <span id="cnt-tirmidhi" class="text-secondary dark:text-[#10b981]">—</span>
         </div>
         <div class="w-full bg-surface-container-high dark:bg-[#1e293b] h-2.5 rounded-full overflow-hidden">
-          <div id="bar-tirmidhi" class="bg-musnad-indigo dark:bg-[#10b981] h-full" style="width: 70%;"></div>
+          <div id="bar-tirmidhi" class="bg-musnad-indigo dark:bg-[#10b981] h-full" style="width: 0%;"></div>
         </div>
       </div>
 
@@ -258,10 +212,10 @@
       <div class="p-4 bg-surface-container-low/40 dark:bg-[#0f172a] rounded-xl border border-outline-variant/10 dark:border-[#334155] flex flex-col gap-2">
         <div class="flex justify-between items-center text-xs font-bold">
           <span class="text-primary dark:text-white">Sunan an-Nasa'i</span>
-          <span id="cnt-nasai" class="text-secondary dark:text-[#10b981]">89 Hadiths</span>
+          <span id="cnt-nasai" class="text-secondary dark:text-[#10b981]">—</span>
         </div>
         <div class="w-full bg-surface-container-high dark:bg-[#1e293b] h-2.5 rounded-full overflow-hidden">
-          <div id="bar-nasai" class="bg-musnad-indigo dark:bg-[#10b981] h-full" style="width: 80%;"></div>
+          <div id="bar-nasai" class="bg-musnad-indigo dark:bg-[#10b981] h-full" style="width: 0%;"></div>
         </div>
       </div>
 
@@ -269,10 +223,10 @@
       <div class="p-4 bg-surface-container-low/40 dark:bg-[#0f172a] rounded-xl border border-outline-variant/10 dark:border-[#334155] flex flex-col gap-2">
         <div class="flex justify-between items-center text-xs font-bold">
           <span class="text-primary dark:text-white">Sunan Ibn Majah</span>
-          <span id="cnt-ibnmajah" class="text-secondary dark:text-[#10b981]">84 Hadiths</span>
+          <span id="cnt-ibnmajah" class="text-secondary dark:text-[#10b981]">—</span>
         </div>
         <div class="w-full bg-surface-container-high dark:bg-[#1e293b] h-2.5 rounded-full overflow-hidden">
-          <div id="bar-ibnmajah" class="bg-musnad-indigo dark:bg-[#10b981] h-full" style="width: 78%;"></div>
+          <div id="bar-ibnmajah" class="bg-musnad-indigo dark:bg-[#10b981] h-full" style="width: 0%;"></div>
         </div>
       </div>
 
@@ -436,10 +390,70 @@
 <script src="js/config.js"></script>
 <script src="js/auth.js"></script>
 <script src="js/api.js?v=pres1"></script>
-<script src="js/app.js?v=pres1"></script>
+<script src="js/app.js?v=rawi1"></script>
 
 
 <script>
+  // Lidwa's perawi_daftar.Quality column is a bare integer 1..13 with no legend
+  // in the dump, and it does NOT track reliability: quality 1 holds both Abu
+  // Hurayrah and a narrator with 4 hadiths, quality 13 holds two unnamed rows,
+  // and quality 2 spans both Tabi'in and Atba'. It is therefore printed as the
+  // source's own rank code, never dressed up as a hadith grade or as a
+  // generation label the data cannot support.
+  function displayGrade(g) {
+    if (g === undefined || g === null || g === '' || g === '-') return 'Unknown';
+    const s = String(g).trim();
+    if (/^\d{1,2}$/.test(s)) return `Tabaqat ${s} (Lidwa rank, no legend in source)`;
+    return s;
+  }
+
+  // Schema-A profile rows (scholar_indx) ship only `name`, Latin and Arabic in
+  // one string; schema-B (Lidwa) rows ship name_en/name_id. Reading name_en
+  // alone rendered the literal word "Transmitter" for all 24,370 schema-A rows.
+  function splitDisplayName(rawi) {
+    const full = String(rawi.name_en || rawi.name || rawi.en || 'Transmitter');
+    const m = full.match(/^([\s\S]*?)([\u0600-\u06FF][\s\S]*)$/);
+    const latin = (m ? m[1] : full)
+      .replace(/\(\s*$/, '')
+      .replace(/\s*\(\s*رضي الله عنه[آ]?\s*\)/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    return latin || full;
+  }
+
+  // Some rows carry the era inside died_ah ("91 H"), which rendered "91 H AH".
+  // died_ce exists on 40 of 32,994 rows, so print it only when it is real.
+  function formatDates(rawi) {
+    if (rawi.dates) return rawi.dates;
+    if (!rawi.died_ah || rawi.died_ah === '-') return '';
+    const ah = String(rawi.died_ah).replace(/\s*A\.?H\.?\s*$/i, '').replace(/\s*H$/, '').trim();
+    const ce = rawi.died_ce && rawi.died_ce !== 'undefined' ? ` / ${rawi.died_ce} CE` : '';
+    return `${ah} AH${ce}`;
+  }
+
+  // Profile rows carry no `generation` field on the Lidwa side and a raw
+  // Indonesian `generation` string on the other, so the header badge showed a
+  // different vocabulary per source (or the hardcoded "Transmitter" word).
+  // Map every source label to one set of names. Test the negated form first:
+  // "Tabi'in (tdk jumpa Shahabat)" means a Tabi'i who never met a Companion.
+  function generationOf(grade) {
+    const s = String(grade || '').trim();
+    if (!s || s === '-') return '';
+    if (/jumpa Shahabat/i.test(s)) return "Tabi'i";
+    if (/Shahabiyah/i.test(s)) return 'Sahabiyah (Companion)';
+    if (/Shahabat|Comp\.\(RA\)/i.test(s)) return 'Sahabi (Companion)';
+    if (/Tabi'ul Atba'|Tabi’ul Atba’/i.test(s)) return "Atba' al-Tabi'in";
+    if (/Tabi'ut Tabi'in|Succ\. \(Taba' Tabi'\)/i.test(s)) return "Taba' Tabi'i";
+    if (/Tabi'al-|Tabi' al-Tabi'in/i.test(s)) return "Taba' Tabi'i";
+    if (/Tabi'in|Follower\(Tabi'\)/i.test(s)) return "Tabi'i";
+    if (/Prophet's Relative/i.test(s)) return 'Ahl al-Bayt';
+    if (/Rasool Allah/i.test(s)) return 'Prophet';
+    if (/Collector/i.test(s)) return 'Collector (kitab author)';
+    const century = s.match(/\d+(?:st|nd|rd|th)\s+Century\s+AH/i);
+    if (century) return century[0].replace(/\s+/g, ' ');
+    return '';
+  }
+
   async function renderProfileData() {
       const params = new URLSearchParams(window.location.search);
       let rawiIdRaw = params.get('id') || params.get('name') || 'rawi_abu_hurairah';
@@ -472,7 +486,7 @@
                 </div>
               `).join('');
             } else {
-              const grade = rawi.grade || 'Unknown';
+              const grade = displayGrade(rawi.grade);
               remarksGrid.innerHTML = `
                 <div class="p-4 bg-surface-container-low/40 dark:bg-[#0f172a] rounded-xl border border-outline-variant/10 dark:border-[#334155]" data-critic="ibnhajar">
                   <span class="text-[10px] font-bold text-primary dark:text-[#10b981] mb-1 block">Taqrib al-Tahdhib</span>
@@ -486,8 +500,10 @@
           switchBioTab('taqrib'); // load initial bio text
 
           // Headers
-          const nameEn = rawi.name_en || rawi.en || 'Transmitter';
-          const nameId = rawi.name_id || rawi.id || nameEn;
+          // Schema-A profile rows (scholar_indx) ship only `name`, with the
+          // Arabic script inside it; schema-B (Lidwa) rows ship name_en/name_id.
+          const nameEn = splitDisplayName(rawi);
+          const nameId = rawi.name_id || nameEn;
           const nameAr = rawi.name_ar || rawi.ar || '';
           
           if(document.getElementById('profile-english-name')) document.getElementById('profile-english-name').innerText = nameEn;
@@ -499,19 +515,16 @@
           if(document.getElementById('profile-nasab')) document.getElementById('profile-nasab').innerText = `Nasab: ${rawi.nasab || nameEn}`;
           
           // Stats
-          if(document.getElementById('profile-grade-badge')) document.getElementById('profile-grade-badge').innerText = `Grade: ${rawi.grade || 'Unknown'}`;
-          if(document.getElementById('profile-header-grade')) document.getElementById('profile-header-grade').innerText = rawi.grade || 'Unknown';
+          if(document.getElementById('profile-grade-badge')) document.getElementById('profile-grade-badge').innerText = `Grade: ${displayGrade(rawi.grade)}`;
+          if(document.getElementById('profile-header-grade')) document.getElementById('profile-header-grade').innerText = displayGrade(rawi.grade);
+          const genBadge = document.getElementById('profile-gen-badge');
+          if (genBadge) genBadge.innerText = generationOf(rawi.generation || rawi.grade) || '—';
           
           // Quick Info
           if(document.getElementById('profile-kunyah')) document.getElementById('profile-kunyah').innerText = rawi.kunyah || rawi.kunya_en || 'N/A';
           if(document.getElementById('profile-settled')) document.getElementById('profile-settled').innerText = rawi.city_of_death || rawi.residence || 'Hijaz';
           
-          let dates = rawi.dates || '';
-          // Some rawis carry the era suffix inside died_ah ("91 H"), which rendered "91 H AH".
-          if (!dates && rawi.died_ah) {
-            const ah = String(rawi.died_ah).replace(/\s*A\.?H\.?$/i, '');
-            dates = `${ah} AH / ${rawi.died_ce} CE`;
-          }
+          let dates = formatDates(rawi);
           if(document.getElementById('profile-dates')) document.getElementById('profile-dates').innerText = dates || 'N/A';
           if(document.getElementById('profile-parents')) document.getElementById('profile-parents').innerText = rawi.parents || 'N/A';
 

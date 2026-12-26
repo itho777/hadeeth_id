@@ -4570,13 +4570,16 @@ function getIndonesianRawiName(name, rawiId, arName) {
   const clean = (name || '').trim();
   const lower = clean.toLowerCase();
 
-  if (rawiId === 'rawi_aisha_bint_abi_bakr' || rawiId === 'rawi_aisha' || lower.includes('aisha') || lower.includes('aisyah')) {
+  // Match on exact ids or the whole normalised name only. A substring test such
+  // as lower.includes('abu hurairah') also fires on "Al Muthawwis (dari Abu
+  // Hurairah)", renaming hundreds of unrelated narrators after one famous man.
+  if (rawiId === 'rawi_aisha_bint_abi_bakr' || rawiId === 'rawi_aisha' || lower === 'aisha' || lower === "'aisha bint abi bakr") {
     return 'Aisyah binti Abu Bakar ash-Shiddiq';
   }
-  if (rawiId === 'rawi_abdurrahman_bin_al_qasim' || (lower.includes('abdurrahman') && lower.includes('qasim'))) {
+  if (rawiId === 'rawi_abdurrahman_bin_al_qasim') {
     return 'Abdurrahman bin al-Qasim bin Muhammad';
   }
-  if (rawiId === 'rawi_abdullah_bin_yusuf' || lower === 'abdullah bin yusuf') {
+  if (rawiId === 'rawi_abdullah_bin_yusuf') {
     return 'Abdullah bin Yusuf at-Tinnisi';
   }
   if (rawiId === 'rawi_malik_bin_anas' || lower === 'malik bin anas' || lower === 'imam malik') {
@@ -4585,22 +4588,25 @@ function getIndonesianRawiName(name, rawiId, arName) {
   if (rawiId === 'rawi_umar_ibn_al_khattab' || lower === 'umar' || lower === 'umar bin al-khattab') {
     return 'Umar bin al-Khaththab';
   }
-  if (rawiId === 'rawi_abu_hurairah' || lower.includes('abu hurairah')) {
+  if (rawiId === 'rawi_abu_hurairah' || lower === 'abu hurairah') {
     return 'Abu Hurairah radliallahu \'anhu';
   }
-  if (lower.includes('al-humaydi') || lower.includes('humaidi')) {
+  if (lower === 'abdullah bin az-zubair al-humaidi') {
     return 'Abdullah bin az-Zubair al-Humaidi';
   }
-  if (lower.includes('sufyan') && lower.includes('uyaynah')) {
+  if (rawiId === 'rawi_sufyan_al_thawri') {
+    return 'Sufyan ats-Tsauri';
+  }
+  if (lower === 'sufyan bin uyaynah' || lower === "sufyan bin 'uyaynah") {
     return 'Sufyan bin Uyainah';
   }
-  if (lower.includes('yahya') && lower.includes('said')) {
+  if (rawiId === 'rawi_yahya_bin_said') {
     return 'Yahya bin Sa\'id al-Anshari';
   }
-  if (lower.includes('muhammad') && lower.includes('ibrahim')) {
+  if (rawiId === 'rawi_muhammad_bin_ibrahim') {
     return 'Muhammad bin Ibrahim at-Taimi';
   }
-  if (lower.includes('alqama')) {
+  if (rawiId === 'rawi_alqama') {
     return 'Alqamah bin Waqqash al-Laitsi';
   }
 

@@ -209,7 +209,7 @@
 <script src="js/config.js"></script>
 <script src="js/auth.js"></script>
 <script src="js/api.js?v=pres1"></script>
-<script src="js/app.js?v=pres1"></script>
+<script src="js/app.js?v=rawi1"></script>
 <script>
   const supabaseUrl = 'https://idokyspokenbmzoegahq.supabase.co';
   const anonKey = 'sb_publishable_Hz6k4Jp7rdSxwXCk1AO-sQ_r93N88QR';
@@ -278,7 +278,7 @@
     { id: 'rawi_salim', name_en: "Salim bin 'Abdullah", name_id: "Salim bin Abdullah bin Umar", name_ar: "سالم بن عبد الله", is_sahabi: false, generation: "Tabi'i", grade: "Thiqah Faqih", died_ah: "106", died_ce: "725", hadith_count: 950, books: ["Sahih al-Bukhari", "Sahih Muslim"], city_of_death: "Madinah", bio_en: "One of the Seven Fuqaha of Madinah and grandson of 'Umar bin al-Khattab." },
     { id: 'rawi_urwah', name_en: "'Urwah bin al-Zubayr", name_id: "Urwah bin az-Zubair", name_ar: "عروة بن الزبير", is_sahabi: false, generation: "Tabi'i", grade: "Thiqah Faqih", died_ah: "94", died_ce: "713", hadith_count: 1300, books: ["Sahih al-Bukhari", "Sahih Muslim"], city_of_death: "Madinah", bio_en: "Nephew of 'Aisha bint Abi Bakr, founder of Maghazi literature and legal scholar." },
     { id: 'rawi_said_bin_jubair', name_en: "Sa'id bin Jubair", name_id: "Sa'id bin Jubair", name_ar: "سعيد بن جبير", is_sahabi: false, generation: "Tabi'i", grade: "Thiqah Imam", died_ah: "95", died_ce: "714", hadith_count: 750, books: ["Sahih al-Bukhari", "Sahih Muslim"], city_of_death: "Kufah", bio_en: "Top student of Ibn 'Abbas and prominent Tabi'i scholar of Kufah." },
-    { id: 'rawi_sufyan_al_thawri', name_en: "Sufyan bin 'Uyaynah", name_id: "Sufyan bin Uyainah", name_ar: "سفيان بن عيينة", is_sahabi: false, generation: "Tabi' al-Tabi'in", grade: "Thiqah Hafiz", died_ah: "198", died_ce: "814", hadith_count: 1250, books: ["Sahih al-Bukhari", "Sahih Muslim"], city_of_death: "Makkah", bio_en: "Master Hadith scholar of Makkah and direct teacher of Imam al-Shafi'i." },
+    { id: 'rawi_sufyan_al_thawri', name_en: "Sufyan bin Sa'id al-Thawri", name_id: "Sufyan ats-Tsauri", name_ar: "سفيان الثوري", is_sahabi: false, generation: "Tabi' al-Tabi'in", grade: "Thiqah Hafiz", died_ah: "161", died_ce: "778", hadith_count: 3613, books: ["Sahih al-Bukhari", "Sahih Muslim"], city_of_death: "Kufah", bio_en: "Amir al-Mu'minin fi al-Hadith, compiler of al-Jami' and one of the four whose hadith were most relied upon." },
     { id: 'rawi_yahya_bin_said', name_en: "Yahya bin Sa'id al-Ansari", name_id: "Yahya bin Sa'id al-Anshari", name_ar: "يحيى بن سعيد الأنصاري", is_sahabi: false, generation: "Tabi'i", grade: "Thiqah Thabt", died_ah: "143", died_ce: "760", hadith_count: 820, books: ["Sahih al-Bukhari", "Sahih Muslim"], city_of_death: "Madinah / Iraq", bio_en: "Judge of Madinah and central rawi of the famous 'Innama al-A'malu bi al-Niyyat' Hadith." },
     { id: 'rawi_abdullah_bin_dinar', name_en: "Abdullah bin Dinar", name_id: "Abdullah bin Dinar", name_ar: "عبد الله بن دينار", is_sahabi: false, generation: "Tabi'i", grade: "Thiqah Mutqin", died_ah: "127", died_ce: "745", hadith_count: 340, books: ["Sahih al-Bukhari", "Sahih Muslim"], city_of_death: "Madinah", bio_en: "Trusworthy Madinan rawi who narrated extensively from Abdullah bin 'Umar." },
     { id: 'rawi_ismail_bin_jafar', name_en: "Isma'il bin Ja'far", name_id: "Ismail bin Ja'far al-Madani", name_ar: "إسماعيل بن جعفر", is_sahabi: false, generation: "Tabi' al-Tabi'in", grade: "Thiqah Thabt", died_ah: "180", died_ce: "796", hadith_count: 400, books: ["Sahih al-Bukhari", "Sahih Muslim"], city_of_death: "Baghdad", bio_en: "Madinan Quran reciter and Hadith transmitter who settled in Baghdad." },
@@ -304,96 +304,120 @@
     return '';
   }
 
-  // Indonesian name map — covers common Supabase rows that lack name_id
-  const idNameMap = [
-    { test: n => n.includes('abu hurairah'),                          id: "Abu Hurairah radliallahu 'anhu" },
-    { test: n => n.includes("'aisha") || n.includes('aisha bint'),    id: 'Aisyah binti Abu Bakar ash-Shiddiq' },
-    { test: n => n.includes('umar') && n.includes('khattab') && !n.includes('ibn umar') && !n.includes('ibnu'),  id: 'Umar bin al-Khaththab' },
-    { test: n => (n.includes('ibn umar') || n.includes('ibnu umar') || (n.includes('umar ibn') && n.includes('khattab') && n.startsWith('abd'))), id: "Ibnu 'Umar" },
-    { test: n => n.includes('ibn abbas') || n.includes('ibnu abbas') || (n.includes('abbas') && n.includes('abd')), id: 'Abdullah bin Abbas' },
-    { test: n => n.includes('anas') && n.includes('malik') && !n.includes('imam'), id: 'Anas bin Malik al-Anshari' },
-    { test: n => n.includes('jabir') && n.includes('abd'),            id: 'Jabir bin Abdullah al-Anshari' },
-    { test: n => n.includes("sa'id") && n.includes('khudri'),         id: "Abu Sa'id al-Khudri" },
-    { test: n => n.includes('abu said') && n.includes('khudr'),       id: "Abu Sa'id al-Khudri" },
-    { test: n => n.includes('ibn masud') || n.includes("mas'ud"),     id: "Abdullah bin Mas'ud" },
-    { test: n => n.includes('malik') && n.includes('anas') && n.includes('imam'), id: 'Imam Malik bin Anas' },
-    { test: n => n.includes('malik') && n.includes('anas') && !n.includes('imam'), id: 'Imam Malik bin Anas' },
-    { test: n => n.includes('bukhari'),                               id: 'Imam al-Bukhari' },
-    { test: n => n.includes('muslim') && (n.includes('hajjaj') || n.includes('imam')), id: 'Imam Muslim ibn al-Hajjaj' },
-    { test: n => n.includes('abu daw') || n.includes('dawood') || n.includes('dawud'), id: 'Imam Abu Dawood' },
-    { test: n => n.includes('tirmidh'),                               id: 'Imam at-Tirmidhi' },
-    { test: n => n.includes('abu hurairah'), id: "Abu Hurairah radliallahu 'anhu" },
-    { test: n => n.includes('aisha') || n.includes('aisy'), id: "Aisyah binti Abu Bakar ash-Shiddiq" },
-    { test: n => n.includes('umar') && n.includes('khattab') && (n.includes('abdullah') || n.includes('ibn umar') || n.includes('ibnu umar')), id: "Abdullah bin Umar bin al-Khaththab" },
-    { test: n => n.includes('umar') && n.includes('khattab') && !n.includes('abdullah'), id: "Umar bin al-Khaththab" },
-    { test: n => n.includes('abbas'), id: "Abdullah bin Abbas bin Abdul Mutthalib" },
-    { test: n => n.includes('jabir') || n.includes('jaber'), id: "Jabir bin Abdullah al-Anshari" },
-    { test: n => n.includes('anas') && n.includes('malik') && !n.includes('imam'), id: "Anas bin Malik al-Anshari" },
-    { test: n => n.includes('malik') && (n.includes('anas') || n.includes('imam')), id: "Imam Malik bin Anas" },
-    { test: n => n.includes('ali') && (n.includes('talib') || n.includes('thalib')), id: "Ali bin Abi Thalib" },
-    { test: n => n.includes('zuhri'), id: "Ibn Shihab az-Zuhri" },
-    { test: n => n.includes('sufyan') && (n.includes('uyayn') || n.includes('uyain')), id: "Sufyan bin Uyainah" },
-    { test: n => n.includes('sufyan') && (n.includes('thawr') || n.includes('tsaur')), id: "Sufyan ats-Tsauri" },
-    { test: n => n.includes('bukhari'), id: "Imam al-Bukhari" },
-    { test: n => n.includes('muslim'), id: "Imam Muslim ibn al-Hajjaj" },
-    { test: n => n.includes('dawud') || n.includes('dawood'), id: "Imam Abu Dawood" },
-    { test: n => n.includes('tirmidh'), id: "Imam at-Tirmidhi" },
-    { test: n => n.includes('nasai') || n.includes("nasa'i"), id: "Imam an-Nasa'i" },
-    { test: n => n.includes('majah'), id: "Imam Ibn Majah" },
-    { test: n => n.includes('ahmad') && n.includes('hanbal'), id: "Imam Ahmad bin Hanbal" },
-    { test: n => n.includes('nafi'), id: "Nafi' Maula Ibnu Umar" },
-    { test: n => n.includes('salim'), id: "Salim bin Abdullah bin Umar" },
-    { test: n => n.includes('urwah') || n.includes('urwa'), id: "Urwah bin az-Zubair" },
-    { test: n => n.includes('jubair') || n.includes('jubayr'), id: "Sa'id bin Jubair" },
-    { test: n => n.includes('qutaibah') || n.includes('qutaybah'), id: "Qutaibah bin Sa'id" },
-    { test: n => n.includes('atho') || n.includes('atha'), id: "Atho' bin Yasar" },
-    { test: n => n.includes('hilal'), id: "Hilal bin Ali bin Osama" },
-    { test: n => n.includes('dinar'), id: "Abdullah bin Dinar" },
-    { test: n => n.includes('jafar') || n.includes('ja\'far'), id: "Ismail bin Ja'far al-Madani" }
-  ];
+
+  // Indonesian display names for well-known narrators, keyed by EXACT record id.
+  // Never match on a substring of a name: "malik" also occurs in every record
+  // whose nasab contains Malik (Anas bin Malik, Ubayy ibn Malik, ...), so a
+  // substring rule renames hundreds of unrelated people to one famous man.
+  const idDisplayName = {
+    // roster ids (rawis.ndjson: rawi_id, and the rawi_ prefix the card carries)
+    '3': 'Umar bin al-Khaththab',
+    '5': 'Ali bin Abi Thalib',
+    '13': "Abu Hurairah radliallahu 'anhu",
+    '16': "Abdullah bin Mas'ud",
+    '18': "Abdullah bin Umar bin al-Khaththab",
+    '19': 'Anas bin Malik al-Anshari',
+    '34': "Jabir bin Abdullah al-Anshari",
+    '53': 'Aisyah binti Abu Bakar ash-Shiddiq',
+    '11013': 'Ibn Shihab az-Zuhri',
+    '11020': "Atho' bin Yasar",
+    '11050': "Sa'id bin Jubair",
+    '11062': "Yahya bin Sa'id al-Anshari",
+    '20005': 'Sufyan bin Uyainah',
+    '20012': 'Sufyan ats-Tsauri',
+    '20020': "Syu'bah bin al-Hajjaj",
+    '30175': 'Musaddad bin Musarhad',
+    '30367': "Qutaibah bin Sa'id",
+    '30007': 'Imam Ahmad bin Hanbal',
+    // lidwa ids
+    'lidwa_4883': "Abdullah bin Abbas bin Abdul Mutthalib",
+    'lidwa_720': 'Anas bin Malik al-Anshari',
+    'lidwa_2069': "Jabir bin Abdullah al-Anshari",
+    'lidwa_7863': "Nafi' Maula Ibnu Umar",
+    'lidwa_3194': "Salim bin Abdullah bin Umar",
+    'lidwa_5594': 'Urwah bin az-Zubair',
+    'lidwa_3307': "Sa'id bin Jubair",
+    'lidwa_3436': 'Sufyan ats-Tsauri',
+    'lidwa_6659': 'Imam Malik bin Anas',
+    'lidwa_5079': "Abdullah bin Mas'ud",
+    'lidwa_4967': "Abdullah bin Umar bin al-Khaththab",
+    'lidwa_7426': 'Musaddad bin Musarhad',
+    'lidwa_6460': "Qutaibah bin Sa'id",
+    'lidwa_4797': 'Abdullah bin Dinar',
+    'lidwa_8272': "Yahya bin Sa'id",
+    'lidwa_5640': "Atho' bin Yasar",
+    'lidwa_5913': 'Umar bin al-Khaththab',
+    'lidwa_6817': 'Imam al-Bukhari',
+    // curated ids that have no roster row
+    'rawi_tabarani': 'Imam at-Thabarani',
+    'rawi_ibn_khuzaimah': 'Imam Ibnu Khuzaimah',
+    'rawi_ibn_hibban': 'Imam Ibnu Hibban',
+    'rawi_al_hakim': 'Imam al-Hakim an-Naisaburi',
+    'rawi_daraqutni': 'Imam ad-Daruquthni',
+    'rawi_darimi': 'Imam ad-Darimi',
+    'rawi_nawawi': 'Imam an-Nawawi',
+    'rawi_syafii': "Imam as-Syafi'i",
+    'rawi_ibn_hajar': 'Ibnu Hajar al-Asqalani',
+    'rawi_baghawi': 'Imam al-Baghawi',
+    'rawi_waliullah': 'Shah Waliullah ad-Dahlawi',
+    'rawi_umar_ibn_al_khattab': 'Umar bin al-Khaththab',
+    'rawi_aisha_bint_abi_bakr': 'Aisyah binti Abu Bakar ash-Shiddiq',
+    'rawi_abu_hurairah': "Abu Hurairah radliallahu 'anhu",
+    'rawi_ibn_umar': "Abdullah bin Umar bin al-Khaththab",
+    'rawi_ibn_abbas': 'Abdullah bin Abbas bin Abdul Mutthalib',
+    'rawi_anas_bin_malik': 'Anas bin Malik al-Anshari',
+    'rawi_jaber_bin_abdullah': "Jabir bin Abdullah al-Anshari",
+    'rawi_abu_said_al_khudri': "Abu Sa'id al-Khudri",
+    'rawi_abdullah_bin_masud': "Abdullah bin Mas'ud",
+    'rawi_malik_bin_anas': 'Imam Malik bin Anas',
+    'rawi_al_bukhari': 'Imam al-Bukhari',
+    'rawi_muslim_ibn_hajjaj': 'Imam Muslim ibn al-Hajjaj',
+    'rawi_abu_dawud': 'Imam Abu Dawood',
+    'rawi_al_tirmidhi': 'Imam at-Tirmidhi',
+    'rawi_al_nasai': "Imam an-Nasa'i",
+    'rawi_ibn_majah': 'Imam Ibn Majah',
+    'rawi_ahmad': 'Imam Ahmad bin Hanbal',
+    'rawi_al_zuhri': 'Ibn Shihab az-Zuhri',
+    'rawi_nafi': "Nafi' Maula Ibnu Umar",
+    'rawi_salim': 'Salim bin Abdullah bin Umar',
+    'rawi_urwah': 'Urwah bin az-Zubair',
+    'rawi_said_bin_jubair': "Sa'id bin Jubair",
+    'rawi_sufyan_al_thawri': 'Sufyan ats-Tsauri',
+    'rawi_yahya_bin_said': "Yahya bin Sa'id al-Anshari",
+    'rawi_abdullah_bin_dinar': 'Abdullah bin Dinar',
+    'rawi_ismail_bin_jafar': "Ismail bin Ja'far al-Madani",
+    'rawi_qutaibah_bin_said': "Qutaibah bin Sa'id",
+    'rawi_atho_bin_yasar': "Atho' bin Yasar",
+    'rawi_hilal_bin_ali': 'Hilal bin Ali bin Osama'
+  };
+
+  // Curated Indonesian biographies, also keyed by exact id only.
+  const idDisplayBio = {
+    '13': (n) => `Abu Hurairah (رضي الله عنه) adalah sahabat yang paling banyak meriwayatkan hadits — tercatat ${n} riwayat. Selama tiga tahun beliau mendedikasikan dirinya sepenuhnya untuk menghafal sabda Nabi ﹰ.`,
+    '53': (n) => `Aisyah (رضي الله عنها), putri Abu Bakar ash-Shiddiq dan istri Nabi ﹰ, meriwayatkan ${n} hadits. Beliau adalah rujukan utama fikih ibadah, pernikahan, dan kehidupan rumah tangga Nabi ﹰ.`,
+    '18': (n) => `Abdullah bin Umar (رضي الله عنه), putra Khalifah 'Umar bin al-Khaththab, dikenal atas ketekunannya mengikuti Sunnah Nabi ﹰ secara harfiah. Beliau meriwayatkan ${n} hadits.`,
+    'lidwa_4883': (n) => `Abdullah bin Abbas (رضي الله عنه), sepupu Nabi ﹰ, digelari Turjumanul Qur'an dan Hibrul Ummah. Nabi ﹰ mendoakannya: “Ya Allah, jadikanlah ia faham dalam agama dan ajarilah ia ta'wil.” Beliau meriwayatkan ${n} hadits.`,
+    '34': (n) => `Jabir bin Abdullah al-Anshari (رضي الله عنه) adalah sahabat Anshar yang mengikuti 19 peperangan bersama Nabi ﹰ. Beliau terkenal atas majelis-majelis hadits di Masjid Nabawi dan meriwayatkan ${n} hadits.`,
+    '20005': (n) => `Sufyan bin Uyainah adalah hafizh dan ulama hadits terkemuka Makkah dari generasi Tabi'ut Tabi'in. Terdaftar dalam ${n} tautan hadits shahih dalam Kutubus Sittah.`,
+    'lidwa_6659': (n) => `Imam Malik bin Anas adalah Imam Negeri Hijrah (Madinah), penyusun Al-Muwaththa' dan pendiri Mazhab Maliki. Terdaftar dalam ${n} tautan hadits shahih.`,
+    '3': (n) => `Umar bin al-Khaththab (رضي الله عنه) adalah Khalifah kedua Islam yang dikenal karena keadilan dan ketegasannya. Sangat berhati-hati dalam periwayatan, beliau tercatat meriwayatkan ${n} hadits.`,
+    '5': (n) => `Ali bin Abi Thalib (رضي الله عنه), sepupu sekaligus menantu Nabi ﹰ dan Khalifah keempat Islam, meriwayatkan ${n} hadits. Beliau dijuluki “Pintu Ilmu” dalam tradisi keilmuan Islam.`,
+    '11013': (n) => `Ibn Shihab az-Zuhri adalah imam Tabi'in yang mempelopori kodifikasi hadits secara resmi atas perintah Khalifah Umar bin Abdul Aziz. Terdaftar dalam ${n} tautan hadits.`,
+    '30175': (n) => `Musaddad bin Musarhad al-Basri adalah perawi Tsiqah Thabt dan syaikh langsung Imam al-Bukhari dan Abu Dawood. Terdaftar dalam ${n} tautan hadits.`
+  };
+
+  // Roster records carry a bare rawi_id; cards carry "rawi_" + rawi_id.
+  function idKeys(r) {
+    const raw = String(r.id || '');
+    const keys = [raw];
+    if (raw.startsWith('rawi_')) keys.push(raw.slice(5));
+    else if (raw) keys.push('rawi_' + raw);
+    return keys;
+  }
 
   function getIdName(r) {
-    const key = ((r.id || '') + ' ' + (r.name_en || '') + ' ' + (r.name_id || '')).toLowerCase();
-    if (key.includes('ibn_umar') || key.includes('ibn umar') || (key.includes('umar') && key.includes('khattab') && key.includes('abdullah')))
-      return "Abdullah bin Umar bin al-Khaththab";
-    if (key.includes('aisha') || key.includes('aisy'))
-      return "Aisyah binti Abu Bakar ash-Shiddiq";
-    if (key.includes('ibn_abbas') || key.includes('ibn abbas') || (key.includes('abbas') && key.includes('abd')))
-      return "Abdullah bin Abbas bin Abdul Mutthalib";
-    if (key.includes('jabir') || key.includes('jaber'))
-      return "Jabir bin Abdullah al-Anshari";
-    if (key.includes('abu_hurairah') || key.includes('abu hurairah'))
-      return "Abu Hurairah radliallahu 'anhu";
-    if (key.includes('sufyan'))
-      return "Sufyan bin Uyainah";
-    if (key.includes('malik'))
-      return "Imam Malik bin Anas";
-    if (key.includes('umar') && key.includes('khattab') && !key.includes('abdullah'))
-      return "Umar bin al-Khaththab";
-    if (key.includes('ali') && (key.includes('talib') || key.includes('thalib')))
-      return "Ali bin Abi Thalib";
-    if (key.includes('zuhri'))
-      return "Ibn Shihab az-Zuhri";
-    if (key.includes('musaddad'))
-      return "Musaddad bin Musarhad";
-    if (key.includes('bukhari'))
-      return "Imam al-Bukhari";
-    if (key.includes('muslim'))
-      return "Imam Muslim ibn al-Hajjaj";
-    if (key.includes('dawud') || key.includes('dawood'))
-      return "Imam Abu Dawood";
-    if (key.includes('tirmidh'))
-      return "Imam at-Tirmidhi";
-    if (key.includes('nasai') || key.includes("nasa'i"))
-      return "Imam an-Nasa'i";
-    if (key.includes('majah'))
-      return "Imam Ibn Majah";
-    if (key.includes('ahmad') && key.includes('hanbal'))
-      return "Imam Ahmad bin Hanbal";
-
-    if (r.name_id && r.name_id.trim().length > 2 && !/ibn|bint|al-khattab|al-ansari/i.test(r.name_id)) {
-      return r.name_id;
-    }
+    for (const k of idKeys(r)) if (idDisplayName[k]) return idDisplayName[k];
+    if (r.name_id && r.name_id.trim().length > 2) return r.name_id;
     return r.name_id || r.name_en || 'Perawi';
   }
 
@@ -433,32 +457,8 @@
   }
 
   function getIdBio(r) {
-    const key = ((r.id || '') + ' ' + (r.name_en || '') + ' ' + (r.name_id || '')).toLowerCase();
     const n = (r.hadith_count || 0).toLocaleString('id');
-
-    if (key.includes('abu_hurairah') || key.includes('abu hurairah'))
-      return `Abu Hurairah (\u0631\u0636\u064a \u0627\u0644\u0644\u0647 \u0639\u0646\u0647) adalah sahabat yang paling banyak meriwayatkan hadits — tercatat ${n} riwayat. Selama tiga tahun beliau mendedikasikan dirinya sepenuhnya untuk menghafal sabda Nabi \ufe70.`;
-    if (key.includes('aisha') || key.includes('aisy'))
-      return `Aisyah (\u0631\u0636\u064a \u0627\u0644\u0644\u0647 \u0639\u0646\u0647\u0627), putri Abu Bakar ash-Shiddiq dan istri Nabi \ufe70, meriwayatkan ${n} hadits. Beliau adalah rujukan utama fikih ibadah, pernikahan, dan kehidupan rumah tangga Nabi \ufe70.`;
-    if (key.includes('ibn_umar') || key.includes('ibn umar') || (key.includes('umar') && key.includes('khattab') && key.includes('abdullah')))
-      return `Abdullah bin Umar (\u0631\u0636\u064a \u0627\u0644\u0644\u0647 \u0639\u0646\u0647), putra Khalifah \'Umar bin al-Khaththab, dikenal atas ketekunannya mengikuti Sunnah Nabi \ufe70 secara harfiah. Beliau meriwayatkan ${n} hadits.`;
-    if (key.includes('ibn_abbas') || key.includes('ibn abbas') || (key.includes('abbas') && key.includes('abd')))
-      return `Abdullah bin Abbas (\u0631\u0636\u064a \u0627\u0644\u0644\u0647 \u0639\u0646\u0647), sepupu Nabi \ufe70, digelari Turjumanul Qur\'an dan Hibrul Ummah. Nabi \ufe70 mendoakannya: \u201cYa Allah, jadikanlah ia faham dalam agama dan ajarilah ia ta\'wil.\u201d Beliau meriwayatkan ${n} hadits.`;
-    if (key.includes('jabir') || key.includes('jaber'))
-      return `Jabir bin Abdullah al-Anshari (\u0631\u0636\u064a \u0627\u0644\u0644\u0647 \u0639\u0646\u0647) adalah sahabat Anshar yang mengikuti 19 peperangan bersama Nabi \ufe70. Beliau terkenal atas majelis-majelis hadits di Masjid Nabawi dan meriwayatkan ${n} hadits.`;
-    if (key.includes('sufyan'))
-      return `Sufyan bin Uyainah adalah hafizh dan ulama hadits terkemuka Makkah dari generasi Tabi\'ut Tabi\'in. Terdaftar dalam ${n} tautan hadits shahih dalam Kutubus Sittah.`;
-    if (key.includes('malik'))
-      return `Imam Malik bin Anas adalah Imam Negeri Hijrah (Madinah), penyusun Al-Muwaththa\' dan pendiri Mazhab Maliki. Terdaftar dalam ${n} tautan hadits shahih.`;
-    if (key.includes('umar') && key.includes('khattab') && !key.includes('abdullah'))
-      return `Umar bin al-Khaththab (\u0631\u0636\u064a \u0627\u0644\u0644\u0647 \u0639\u0646\u0647) adalah Khalifah kedua Islam yang dikenal karena keadilan dan ketegasannya. Sangat berhati-hati dalam periwayatan, beliau tercatat meriwayatkan ${n} hadits.`;
-    if (key.includes('ali') && (key.includes('talib') || key.includes('thalib')))
-      return `Ali bin Abi Thalib (\u0631\u0636\u064a \u0627\u0644\u0644\u0647 \u0639\u0646\u0647), sepupu sekaligus menantu Nabi \ufe70 dan Khalifah keempat Islam, meriwayatkan ${n} hadits. Beliau dijuluki \u201cPintu Ilmu\u201d dalam tradisi keilmuan Islam.`;
-    if (key.includes('zuhri'))
-      return `Ibn Shihab az-Zuhri adalah imam Tabi\'in yang mempelopori kodifikasi hadits secara resmi atas perintah Khalifah Umar bin Abdul Aziz. Terdaftar dalam ${n} tautan hadits.`;
-    if (key.includes('musaddad'))
-      return `Musaddad bin Musarhad al-Basri adalah perawi Tsiqah Thabt dan syaikh langsung Imam al-Bukhari dan Abu Dawood. Terdaftar dalam ${n} tautan hadits.`;
-
+    for (const k of idKeys(r)) if (idDisplayBio[k]) return idDisplayBio[k](n);
     if (r.bio_id && r.bio_id.trim().length > 10 && !/was|the|his|her|and|with|son of/i.test(r.bio_id)) return r.bio_id;
     return `Terdaftar dalam ${n} tautan hadits pada data perawi yang tersedia.`;
   }
@@ -504,7 +504,44 @@
         const fromRawiData = Object.keys(rawDict || {}).map(id => normalizeRawiRecord(id, rawDict[id]))
           .filter(r => r && r.hadith_count > 0 && r.name_en && !r.name_en.includes('Kampung') && matchesScholarGen(r, gen) && matchesScholarQuery(r, query));
         fromRawiData.sort((a, b) => b.hadith_count - a.hadith_count || String(a.name_en).localeCompare(String(b.name_en)));
-        const localScholars = filterFallbackScholars(gen, role, query);
+        // Curated entries exist only to cover people the roster lacks. Merging
+        // them unconditionally duplicated every famous name, because the roster
+        // lists the same people under different spellings (Lidwa transliteration).
+        // Each curated id therefore names the roster row that already is that
+        // person; when that row loaded, the curated copy is dropped.
+        const rosterAlias = {
+          rawi_umar_ibn_al_khattab: ['3', 'lidwa_5913'],
+          rawi_aisha_bint_abi_bakr: ['53'],
+          rawi_abu_hurairah: ['13'],
+          rawi_ibn_umar: ['18', 'lidwa_4967'],
+          rawi_ibn_abbas: ['lidwa_4883'],
+          rawi_anas_bin_malik: ['19', 'lidwa_720'],
+          rawi_jaber_bin_abdullah: ['34', 'lidwa_2069'],
+          rawi_abu_said_al_khudri: ['lidwa_3260', '11879'],
+          rawi_abdullah_bin_masud: ['16', 'lidwa_5079'],
+          rawi_malik_bin_anas: ['lidwa_6659'],
+          rawi_al_bukhari: ['lidwa_6817'],
+          rawi_ahmad: ['30007'],
+          rawi_al_zuhri: ['11013'],
+          rawi_nafi: ['lidwa_7863'],
+          rawi_salim: ['lidwa_3194', '11011'],
+          rawi_urwah: ['lidwa_5594'],
+          rawi_said_bin_jubair: ['lidwa_3307', '11050'],
+          rawi_sufyan_al_thawri: ['lidwa_3436', '20012'],
+          rawi_yahya_bin_said: ['11062'],
+          rawi_abdullah_bin_dinar: ['lidwa_4797'],
+          rawi_ismail_bin_jafar: ['lidwa_1012'],
+          rawi_qutaibah_bin_said: ['lidwa_6460', '30367'],
+          rawi_atho_bin_yasar: ['lidwa_5640', '11020'],
+          rawi_hilal_bin_ali: ['lidwa_8085']
+        };
+        const loadedIds = new Set();
+        fromRawiData.forEach(r => {
+          const bare = String(r.id || '').replace(/^rawi_/, '');
+          if (bare) loadedIds.add(bare);
+        });
+        const localScholars = filterFallbackScholars(gen, role, query)
+          .filter(local => !(rosterAlias[local.id] || []).some(k => loadedIds.has(k)));
         const merged = [...fromRawiData];
         localScholars.forEach(local => {
           if (!merged.find(m => m.name_en === local.name_en || m.id === local.id)) merged.push(local);
@@ -535,14 +572,22 @@
     const nameEn = (m ? m[1] : en).replace(/\s*\(\s*$/, '').trim();
     const arMatch = String(v.ar || '').match(/[\u0600-\u06FF][\u0600-\u06FF\u064B-\u065F\uFDFA\s]*/);
     const nameAr = arMatch ? arMatch[0].replace(/\s*\(?\s*$/, '').trim() : '';
-    const grade = String(v.grade || '');
+    // The roster carries two different label fields: the 8,624 Lidwa rows have
+    // `role` ("Level: Shahabat"), the rest have `grade` ("Comp.(RA) [1st ...]").
+    // Reading only `grade` left every Lidwa row with an empty label, which also
+    // hid all of their Companions from the Sahabah filter.
+    const label = String(v.grade || v.role || '');
     let generation = 'Rawi';
     let isSahabi = false;
-    if (grade.includes('Comp.(RA)')) { generation = 'Sahabi (Companion)'; isSahabi = true; }
-    else if (grade.includes("Follower(Tabi')")) generation = "Tabi'i";
-    else if (grade.includes("Succ. (Taba' Tabi')")) generation = "Taba' Tabi'i";
-    else if (grade.includes("Prophet's Relative")) { generation = 'Ahl al-Bayt'; isSahabi = true; }
-    else if (grade.includes('Century AH')) generation = grade.split('[')[0].trim();
+    // "Tabi'in (tdk jumpa Shahabat)" means a Tabi'i who never met a Companion —
+    // matching it as a Companion inverted the meaning for 1,136 narrators.
+    if (/tdk jumpa Shahabat|tidak jumpa Shahabat/i.test(label)) generation = "Tabi'i";
+    else if (/Comp\.\(RA\)|Shahabat|Shahabiyah/i.test(label)) { generation = 'Sahabi (Companion)'; isSahabi = true; }
+    else if (/Follower\(Tabi'\)|Tabi'in kalangan/i.test(label)) generation = "Tabi'i";
+    else if (/Succ\. \(Taba' Tabi'\)|Tabi'ut Tabi'in/i.test(label)) generation = "Taba' Tabi'i";
+    else if (/Tabi'ul Atba'/i.test(label)) generation = "Atba' al-Tabi'in";
+    else if (/Prophet's Relative/i.test(label)) { generation = 'Ahl al-Bayt'; isSahabi = true; }
+    else if (/Century AH/i.test(label)) generation = label.split('[')[0].trim();
     const death = String(v.death_ah || '').trim();
     return {
       id: 'rawi_' + rawId,
@@ -551,7 +596,7 @@
       name_ar: nameAr,
       is_sahabi: isSahabi,
       generation,
-      grade: grade.split('[')[0].trim() || (isSahabi ? 'Sahabi Adl' : 'Thiqah'),
+      grade: label.split('[')[0].trim() || (isSahabi ? 'Sahabi Adl' : 'Thiqah'),
       died_ah: death && death !== '-' ? death : '',
       city_of_death: String(v.residence || '').trim(),
       hadith_count: parseInt(String(v.counts || '').replace(/[^0-9]/g, ''), 10) || 0,
