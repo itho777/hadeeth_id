@@ -230,6 +230,38 @@
         </div>
       </div>
 
+      <!-- Musnad Ahmad -->
+      <div class="p-4 bg-surface-container-low/40 dark:bg-[#0f172a] rounded-xl border border-outline-variant/10 dark:border-[#334155] flex flex-col gap-2">
+        <div class="flex justify-between items-center text-xs font-bold">
+          <span class="text-primary dark:text-white">Musnad Ahmad</span>
+          <span id="cnt-ahmad" class="text-secondary dark:text-[#10b981]">—</span>
+        </div>
+        <div class="w-full bg-surface-container-high dark:bg-[#1e293b] h-2.5 rounded-full overflow-hidden">
+          <div id="bar-ahmad" class="bg-sunan-emerald dark:bg-[#10b981] h-full" style="width: 0%;"></div>
+        </div>
+      </div>
+
+      <!-- Muwatta Malik -->
+      <div class="p-4 bg-surface-container-low/40 dark:bg-[#0f172a] rounded-xl border border-outline-variant/10 dark:border-[#334155] flex flex-col gap-2">
+        <div class="flex justify-between items-center text-xs font-bold">
+          <span class="text-primary dark:text-white">Muwatta Malik</span>
+          <span id="cnt-malik" class="text-secondary dark:text-[#10b981]">—</span>
+        </div>
+        <div class="w-full bg-surface-container-high dark:bg-[#1e293b] h-2.5 rounded-full overflow-hidden">
+          <div id="bar-malik" class="bg-sunan-emerald dark:bg-[#10b981] h-full" style="width: 0%;"></div>
+        </div>
+      </div>
+
+      <!-- Sunan al-Darimi -->
+      <div class="p-4 bg-surface-container-low/40 dark:bg-[#0f172a] rounded-xl border border-outline-variant/10 dark:border-[#334155] flex flex-col gap-2">
+        <div class="flex justify-between items-center text-xs font-bold">
+          <span class="text-primary dark:text-white">Sunan al-Darimi</span>
+          <span id="cnt-darimi" class="text-secondary dark:text-[#10b981]">—</span>
+        </div>
+        <div class="w-full bg-surface-container-high dark:bg-[#1e293b] h-2.5 rounded-full overflow-hidden">
+          <div id="bar-darimi" class="bg-musnad-indigo dark:bg-[#10b981] h-full" style="width: 0%;"></div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -390,7 +422,8 @@
 <script src="js/config.js"></script>
 <script src="js/auth.js"></script>
 <script src="js/api.js?v=pres1"></script>
-<script src="js/app.js?v=rawi1"></script>
+<script src="js/rawi_overrides.js?v=ov1"></script>
+<script src="js/app.js?v=rawi2"></script>
 
 
 <script>
@@ -472,6 +505,10 @@
       }
 
       if (rawi) {
+          // Id-keyed corrections (js/rawi_overrides.js): the roster's own `ar`
+          // is wrong on a few famous rows, so the fix is an id lookup, never a
+          // name match.
+          if (window.applyRawiOverrides) { const _o = window.applyRawiOverrides([rawi]); rawi = _o[0] || rawi; }
           window._currentRawi = rawi;
 
           // ?????? SCHOLARS REMARKS ??????????????????????????????????????????????????
@@ -529,11 +566,25 @@
           if(document.getElementById('profile-parents')) document.getElementById('profile-parents').innerText = rawi.parents || 'N/A';
 
           // ── NARRATIONS BREAKDOWN: proportional estimates from real total ──────
-          const totalNarrations = parseInt(rawi.hadith_count) || 0;
+          // Schema-A rows (scholar_indx) ship no hadith_count and no book_counts,
+          // so this block was skipped and every counter stayed on the
+          // hard-coded "—". Fill the total from the roster row and say plainly
+          // that a per-book split is unavailable rather than inventing ratios.
+          let totalNarrations = parseInt(rawi.hadith_count) || 0;
+          if (!totalNarrations) {
+            try {
+              const _rd = await window.HadeethAPI.getActiveRawis();
+              const _row = _rd && (_rd[rawiId] || _rd[String(rawi._key || '')]);
+              if (_row) totalNarrations = parseInt(String(_row.counts || '').replace(/[^0-9]/g, ''), 10) || 0;
+            } catch (e) {}
+          }
           if (totalNarrations > 0) {
             let counts = {};
             let maxCount = 0;
-            const bookKeys = ['bukhari', 'muslim', 'abudaud', 'tirmidzi', 'nasai', 'ibnumajah'];
+            // Every book the profiles actually carry. The page used to list six
+            // and silently drop ahmad/malik/darimi, which are real counts.
+            const bookKeys = ['bukhari', 'muslim', 'abudaud', 'tirmidzi', 'nasai', 'ibnumajah', 'ahmad', 'malik', 'darimi'];
+            const hasBooks = !!(rawi.book_counts && Object.keys(rawi.book_counts).length);
             
             // if we have exact book_counts from the database, use them!
             let dbSum = 0;
@@ -546,27 +597,10 @@
                 counts[b] = rawi.book_counts[b] || 0;
               });
               maxCount = Math.max(...Object.values(counts));
-            } else {
-              // fallback to consensus ratios
-              const RATIOS = {
-                bukhari:   0.15,
-                muslim:    0.13,
-                abudaud:   0.19,
-                tirmidzi:  0.11,
-                nasai:     0.23,
-                ibnumajah: 0.19
-              };
-              let runningTotal = 0;
-              bookKeys.forEach((b, idx) => {
-                if (idx < bookKeys.length - 1) {
-                  counts[b] = Math.round(totalNarrations * RATIOS[b]);
-                  runningTotal += counts[b];
-                } else {
-                  counts[b] = Math.max(0, totalNarrations - runningTotal);
-                }
-              });
-              maxCount = Math.max(...Object.values(counts));
             }
+            // No ratio fallback. Inventing a per-book split from a total is
+            // fabricated data that renders identically to the real thing; the
+            // dashes below say "unknown" instead, which is true.
 
             const badge = document.getElementById('total-hadith-badge');
             if (badge) badge.textContent = `${totalNarrations.toLocaleString()} Total Narrations`;
@@ -579,8 +613,12 @@
               
               const cntEl = document.getElementById('cnt-' + domId);
               const barEl = document.getElementById('bar-' + domId);
-              // Do not add ~ if it's the exact number from database
-              if (cntEl) cntEl.textContent = `${dbSum > 0 ? '' : '~'}${counts[b].toLocaleString()} Hadiths`;
+              // Exact numbers only: this source carries book_counts for the
+              // Lidwa subset and nothing for the rest. An estimate printed as a
+              // count would be indistinguishable from data.
+              if (cntEl) cntEl.textContent = dbSum > 0
+                ? `${counts[b].toLocaleString()} Hadiths`
+                : '—';
               if (barEl) barEl.style.width = (maxCount > 0 ? (counts[b] / maxCount * 100) : 0) + '%';
             });
           }
