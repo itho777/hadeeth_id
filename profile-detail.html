@@ -605,14 +605,22 @@
             const badge = document.getElementById('total-hadith-badge');
             if (badge) badge.textContent = `${totalNarrations.toLocaleString()} Total Narrations`;
 
+            // One place maps a book_counts key to the element ids in the markup.
+            // The old code kept a hand-written `if` chain and missed ibnumajah
+            // (markup spells it ibnmajah), so that cell silently kept its
+            // hardcoded dash: Abu Hurairah showed eight books summing to 8,112
+            // against a total of 8,743, with the missing 631 invisible.
+            const DOM_ID = {
+              abudaud: 'abudawood',
+              tirmidzi: 'tirmidhi',
+              ibnumajah: 'ibnmajah'
+            };
+            let renderedBooks = 0;
             bookKeys.forEach(b => {
-              // fallback ids mapping
-              let domId = b;
-              if (b === 'abudaud') domId = 'abudawood';
-              if (b === 'tirmidzi') domId = 'tirmidhi';
-              
+              const domId = DOM_ID[b] || b;
               const cntEl = document.getElementById('cnt-' + domId);
               const barEl = document.getElementById('bar-' + domId);
+              if (cntEl) renderedBooks++;
               // Exact numbers only: this source carries book_counts for the
               // Lidwa subset and nothing for the rest. An estimate printed as a
               // count would be indistinguishable from data.
@@ -621,6 +629,12 @@
                 : '—';
               if (barEl) barEl.style.width = (maxCount > 0 ? (counts[b] / maxCount * 100) : 0) + '%';
             });
+            // A cell with no element does not render, so the visible per-book
+            // numbers stop summing to the badge next to them. Warn instead of
+            // leaving the reader to notice a silent 631-hadith gap.
+            if (renderedBooks < bookKeys.length) {
+              console.warn(`profile-detail: ${bookKeys.length - renderedBooks} book cell(s) missing in markup for ${rawiId}`);
+            }
           }
 
           // Update transmitted count badge
