@@ -15,6 +15,49 @@ const ALLOWED_ORIGINS = [
   'https://www.hadeeth.id',
 ];
 
+// Abuse limits. The endpoint embeds every query with bge-m3, so an unthrottled
+// caller burns Workers AI neurons. The Rate Limiting binding is the hard
+// per-location burst gate; the KV counters add an hourly per-IP cap and a
+// daily global ceiling so one IP (or many) cannot drain the quota.
+const MAX_Q_CHARS = 500;
+const RATE_LIMIT_HOUR = 200; // searches per IP per hour
+const RATE_LIMIT_DAY = 15000; // searches per day across all callers
+
+function clientIp(request) {
+  return request.headers.get('CF-Connecting-IP') || '';
+}
+
+async function withinLimits(request, env) {
+  const ip = clientIp(request);
+  if (!ip) return true;
+
+  if (env.SEARCH_RL) {
+    try {
+      const { success } = await env.SEARCH_RL.limit({ key: ip });
+      if (!success) return false;
+    } catch {
+      /* a limiter outage must not take search down */
+    }
+  }
+
+  if (!env.SEARCH_KV) return true;
+  const hourKey = `s:${ip}:${Math.floor(Date.now() / 3600000)}`;
+  const dayKey = `sd:${new Date().toISOString().slice(0, 10)}`;
+  try {
+    const hourUsed = Number((await env.SEARCH_KV.get(hourKey)) || 0);
+    if (hourUsed >= RATE_LIMIT_HOUR) return false;
+    const dayUsed = Number((await env.SEARCH_KV.get(dayKey)) || 0);
+    if (dayUsed >= RATE_LIMIT_DAY) return false;
+    await Promise.all([
+      env.SEARCH_KV.put(hourKey, String(hourUsed + 1), { expirationTtl: 7200 }),
+      env.SEARCH_KV.put(dayKey, String(dayUsed + 1), { expirationTtl: 172800 }),
+    ]);
+    return true;
+  } catch {
+    return true;
+  }
+}
+
 function cors(request) {
   const origin = request.headers.get('Origin') || '';
   const allow = ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0];
@@ -60,11 +103,23 @@ export default {
       return json({ error: 'invalid JSON body' }, 400, H);
     }
 
-    const q = String(body.q || body.query || '').trim().slice(0, 500);
+    const rawQ = String(body.q || body.query || '').trim();
+    if (rawQ.length > MAX_Q_CHARS) {
+      return json({ error: `q longer than ${MAX_Q_CHARS} characters` }, 413, H);
+    }
+    const q = rawQ;
     const book = body.book && body.book !== 'all' ? String(body.book).slice(0, 40) : null;
     const limit = Math.max(1, Math.min(Number(body.limit) || 20, 100));
 
     if (!q) return json({ error: 'q is required' }, 400, H);
+
+    if (!(await withinLimits(request, env))) {
+      return json(
+        { error: 'Too many searches — please try again in a little while.', retry_after: 3600 },
+        429,
+        H
+      );
+    }
 
     const out = {
       // 'none' until a tier actually produced rows. Never pre-label the response
