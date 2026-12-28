@@ -24,12 +24,16 @@ class _SearchPageState extends State<SearchPage> {
   final FocusNode _focus = FocusNode();
   List<SearchHit> _results = [];
   List<Book> _books = [];
-  String _mode = 'semantic';
+  // Keyword is the default tier; semantic is an explicit choice. A keyword
+  // query that matches nothing stays empty and offers semantic as an action.
+  String _mode = 'keyword';
   String _bookFilter = 'all';
   bool _loading = false;
   String? _error;
   String _engine = '';
+  String _notice = '';
   bool _hydrating = false;
+  bool _didSearch = false;
   int _searchSeq = 0;
 
   @override
@@ -68,6 +72,8 @@ class _SearchPageState extends State<SearchPage> {
       _error = null;
       _results = [];
       _engine = '';
+      _notice = '';
+      _didSearch = true;
     });
     final service = context.read<SearchService>();
     final repo = context.read<HadeethRepository>();
@@ -84,7 +90,8 @@ class _SearchPageState extends State<SearchPage> {
     setState(() {
       _results = hits;
       _loading = false;
-      _engine = set.engine;
+      _engine = set.fellBack ? 'fallback: ${set.engine}' : set.engine;
+      _notice = set.notice;
     });
     await _hydrate();
     if (!mounted || seq != _searchSeq) return;
@@ -95,6 +102,14 @@ class _SearchPageState extends State<SearchPage> {
         _results = _results.where((h) => h.grade.toLowerCase().contains('sahih') || h.grade.toLowerCase().contains('shahih')).toList();
       });
     }
+  }
+
+  /// Switching tier re-runs an existing query so the reader sees the other
+  /// engine's answer without retyping.
+  void _setMode(String mode) {
+    if (_mode == mode) return;
+    setState(() => _mode = mode);
+    if (_didSearch && _controller.text.trim().isNotEmpty) _run();
   }
 
   /// Semantic hits come back as ids; pull the matn + translation for display.
@@ -183,9 +198,11 @@ class _SearchPageState extends State<SearchPage> {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(
                 children: [
-                  ChipButton(label: t('AI semantic', 'AI semantik', lang), selected: _mode == 'semantic', onTap: () => setState(() => _mode = 'semantic')),
+                  ChipButton(label: t('Keyword', 'Kata kunci', lang), selected: _mode == 'keyword', onTap: () => _setMode('keyword')),
                   const SizedBox(width: 8),
-                  ChipButton(label: t('Offline keyword', 'Kata kunci luring', lang), selected: _mode == 'offline', onTap: () => setState(() => _mode = 'offline')),
+                  ChipButton(label: t('AI semantic', 'AI semantik', lang), selected: _mode == 'semantic', onTap: () => _setMode('semantic')),
+                  const SizedBox(width: 8),
+                  ChipButton(label: t('Offline', 'Luring', lang), selected: _mode == 'offline', onTap: () => _setMode('offline')),
                   const Spacer(),
                   GestureDetector(
                     onTap: _pickBook,
@@ -230,6 +247,50 @@ class _SearchPageState extends State<SearchPage> {
       );
     }
     if (_results.isEmpty) {
+      // A search ran and returned zero: say so, name the notice, and offer the
+      // semantic engine as an explicit action instead of silently re-running.
+      if (_didSearch && _mode != 'semantic') {
+        return Center(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.search_off_rounded, size: 56, color: p.textMuted),
+                const SizedBox(height: 14),
+                Text(
+                  t('No results for "${_controller.text.trim()}"', 'Tidak ada hasil untuk "${_controller.text.trim()}"', lang),
+                  textAlign: TextAlign.center,
+                  style: HText.h3.copyWith(color: p.textPrimary, fontSize: 16),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  t('No exact word matched in the keyword index.', 'Tidak ada kata yang cocok persis di indeks kata kunci.', lang),
+                  textAlign: TextAlign.center,
+                  style: HText.bodySm.copyWith(color: p.textMuted),
+                ),
+                if (_notice.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    _notice,
+                    textAlign: TextAlign.center,
+                    style: HText.labelSm.copyWith(color: p.textMuted, fontSize: 9.5),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                SecondaryButton(
+                  label: t('Search with Semantic AI', 'Cari dengan AI Semantik', lang),
+                  icon: Icons.auto_awesome_rounded,
+                  onTap: () {
+                    setState(() => _mode = 'semantic');
+                    _run();
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      }
       return SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         child: Column(
@@ -267,8 +328,8 @@ class _SearchPageState extends State<SearchPage> {
                   const SizedBox(height: 10),
                   Text(
                     t(
-                      'AI semantic mode matches meaning, not just words — ask in Indonesian or English and it reaches the Arabic text. Offline keyword mode scans collections you have downloaded.',
-                      'Mode AI semantik mencocokkan makna, bukan hanya kata — tanyakan dalam bahasa Indonesia atau Inggris dan ia menjangkau teks Arab. Mode luring memindai kitab yang sudah diunduh.',
+                      'Keyword mode matches your words against the hadith archive. AI semantic mode matches meaning instead, so an Indonesian or English question reaches the Arabic text. Offline mode scans only collections you have downloaded.',
+                      'Mode kata kunci mencocokkan kata Anda pada arsip hadis. Mode AI semantik mencocokkan makna, sehingga pertanyaan berbahasa Indonesia atau Inggris menjangkau teks Arab. Mode luring hanya memindai kitab yang sudah diunduh.',
                       lang,
                     ),
                     style: HText.bodySm.copyWith(color: p.textMuted, height: 1.55),

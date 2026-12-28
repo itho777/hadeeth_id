@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 
 import '../models.dart';
@@ -12,9 +11,8 @@ import 'hadeeth_repository.dart';
 ///    pgvector endpoint behind the web search box. Answers with ids plus a
 ///    similarity score, so hits are hydrated from the CDN afterwards.
 /// 2. `keyword` — the Meilisearch index behind the web edition's keyword tier.
-///    Only used when a key is supplied at build time, because the deployed web
-///    build cannot reach [1]: the API answers with a pinned
-///    `Access-Control-Allow-Origin: https://hadeeth.id` header, so a browser on
+///    Only reachable when a key is supplied at build time: the deployed API
+///    pins `Access-Control-Allow-Origin: https://hadeeth.id`, so a browser on
 ///    any other origin is blocked, while the Android app has no CORS at all.
 ///
 ///      flutter build web --dart-define=MEILI_KEY=<key>
@@ -133,20 +131,40 @@ class SearchService {
     required HadeethRepository repo,
     String bookFilter = 'all',
     int limit = 20,
-    String method = 'semantic',
+    String method = 'keyword',
   }) async {
+    // Keyword is the default tier (matching the web edition). A keyword query
+    // that finds no lexical match is an empty result, never a silent re-rank
+    // as semantic: the page offers semantic as an explicit action instead.
     if (method == 'offline') {
       final hits = await keyword(repo, query, bookFilter: bookFilter, limit: limit);
       return SearchResultSet(hits: hits, method: 'offline', engine: 'Offline', fellBack: false);
     }
 
-    // A browser cannot reach the semantic endpoint cross-origin, so on web the
-    // keyword index is the primary tier.
-    if (kIsWeb && _canMeili) {
-      try {
-        final hits = await meili(query, bookFilter: bookFilter, limit: limit);
-        return SearchResultSet(hits: hits, method: 'keyword', engine: 'Meilisearch', fellBack: false);
-      } catch (_) {/* fall through to the semantic tier */}
+    if (method == 'keyword') {
+      if (_canMeili) {
+        try {
+          final hits = await meili(query, bookFilter: bookFilter, limit: limit);
+          return SearchResultSet(
+            hits: hits,
+            method: 'keyword',
+            engine: 'Meilisearch',
+            fellBack: false,
+            notice: hits.isEmpty ? 'no lexical candidates' : '',
+          );
+        } catch (_) {/* fall through to the offline scan below */}
+      }
+      if (repo.downloaded.isNotEmpty) {
+        final hits = await keyword(repo, query, bookFilter: bookFilter, limit: limit);
+        return SearchResultSet(hits: hits, method: 'offline', engine: 'Offline', fellBack: false);
+      }
+      return SearchResultSet(
+        hits: const [],
+        method: 'keyword',
+        engine: _canMeili ? 'Meilisearch' : 'Offline',
+        fellBack: false,
+        notice: _canMeili ? 'no lexical candidates' : 'no keyword index configured',
+      );
     }
 
     try {

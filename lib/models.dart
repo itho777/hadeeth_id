@@ -718,12 +718,22 @@ class SearchHit {
 }
 
 class SearchResultSet {
-  SearchResultSet({required this.hits, required this.method, required this.engine, required this.fellBack});
+  SearchResultSet({
+    required this.hits,
+    required this.method,
+    required this.engine,
+    required this.fellBack,
+    this.notice = '',
+  });
 
   final List<SearchHit> hits;
   final String method;
   final String engine;
   final bool fellBack;
+
+  /// Why a tier stopped — e.g. `no lexical candidates` when the keyword index
+  /// matched nothing. Surfaced in the empty state so a zero is explained.
+  final String notice;
 }
 
 class Bookmark {

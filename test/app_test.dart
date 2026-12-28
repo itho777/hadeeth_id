@@ -333,10 +333,36 @@ void main() {
       final set = await SearchService(
         client: client,
         meiliKey: 'test-key',
-      ).search(query: 'niat', repo: fixtureRepo());
+      ).search(query: 'niat', repo: fixtureRepo(), method: 'semantic');
       expect(set.method, 'keyword');
       expect(set.fellBack, isTrue);
       expect(set.hits.single.bookId, 'bukhari');
+    },
+  );
+
+  test(
+    'a keyword query with no lexical match is empty and never re-runs as semantic',
+    () async {
+      // The semantic tier would happily return rows for gibberish; the keyword
+      // path must not reach it. Zero hits is an answer, not a failure.
+      final client = MockClient((req) async {
+        if (req.url.host.contains('meili-handoff-router')) {
+          return http.Response(
+            jsonEncode({'hits': [], 'estimatedTotalHits': 0}),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        throw StateError('semantic tier must not be called: ${req.url}');
+      });
+      final set = await SearchService(
+        client: client,
+        meiliKey: 'test-key',
+      ).search(query: 'zzzzqqqxxx', repo: fixtureRepo());
+      expect(set.hits, isEmpty);
+      expect(set.method, 'keyword');
+      expect(set.fellBack, isFalse);
+      expect(set.notice, 'no lexical candidates');
     },
   );
 
@@ -590,6 +616,10 @@ void main() {
       await tester.pumpWidget(
         harness(fixtureRepo(), const SearchPage(initialQuery: 'niat')),
       );
+      await settle(tester, rounds: 16);
+      // Keyword is the default tier; the ids-only response comes from the
+      // semantic tier, so switch to it the way a reader would.
+      await tester.tap(find.text('AI semantic'));
       await settle(tester, rounds: 16);
       final texts = tester
           .widgetList<Text>(find.byType(Text))
