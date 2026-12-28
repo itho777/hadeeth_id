@@ -18,8 +18,10 @@ String latinOf(String s) => s
     .replaceAll(_arabicRun, ' ')
     .replaceAll(RegExp(r'\s+'), ' ')
     .trim()
-    // A transliteration that lost its Arabic often trails a lone "(" or "'".
-    .replaceAll(RegExp(r'[\s(\[]+$'), '')
+    // A transliteration that lost its Arabic trails separators — "(", "[",
+    // a dangling " -" whose Arabic half was cut ("Abu Hurairah ( -"). Peel
+    // them off repeatedly so "Abu Hurairah ( -" ends as "Abu Hurairah".
+    .replaceAll(RegExp(r'[\s(\[\-/–—,;:]+$'), '')
     .trim();
 
 /// Arabic part of a mixed registry string, Arabic characters only.
@@ -572,6 +574,43 @@ class Rawi {
       counts: _asInt(j['counts']),
     );
   }
+}
+
+/// Folding used to match a query against narrator names: lower-case, Arabic
+/// diacritics dropped, alif/ya/ta-marbuta folded, everything else to a space.
+/// The web edition's `matchRawisToQuery` folds the same way, so the same query
+/// names the same person on both surfaces.
+String foldForMatch(String s) {
+  var t = s.toLowerCase();
+  t = t.replaceAll(RegExp(r'[ؐ-ًؚ-ٰٟۖ-ۭـ]'), '');
+  t = t.replaceAll(RegExp(r'[أإآٱ]'), 'ا');
+  t = t.replaceAll('ى', 'ي').replaceAll('ة', 'ه');
+  t = t.replaceAll(RegExp(r'[^a-z0-9؀-ۿ]+'), ' ');
+  return t.replaceAll(RegExp(r'\s+'), ' ').trim();
+}
+
+/// Narrators whose name carries every token of the query, exact-name hits
+/// first. A lone name particle ("Abu", "bin") is not a person, so a
+/// one-token query has to be at least four letters and not a particle.
+List<Rawi> matchRawisToQuery(Iterable<Rawi> rawis, String query, {int maxCards = 3}) {
+  final tokens = foldForMatch(query).split(' ').where((t) => t.length >= 2).toList();
+  if (tokens.isEmpty) return const [];
+  const particles = {'abu', 'abi', 'abd', 'bin', 'ibn', 'bint', 'binti', 'al', 'el', 'dari', 'the', 'and'};
+  if (tokens.length == 1 && (particles.contains(tokens[0]) || tokens[0].length < 4)) return const [];
+  final cards = <(Rawi, bool)>[];
+  for (final r in rawis) {
+    final hay = foldForMatch('${r.nameEn} ${r.nameAr} ${r.nameId} ${r.kunyah}');
+    if (hay.isEmpty) continue;
+    if (!tokens.every(hay.contains)) continue;
+    final words = hay.split(' ');
+    cards.add((r, tokens.every(words.contains)));
+  }
+  cards.sort((a, b) {
+    final exact = (b.$2 ? 1 : 0).compareTo(a.$2 ? 1 : 0);
+    if (exact != 0) return exact;
+    return a.$1.id.compareTo(b.$1.id);
+  });
+  return cards.take(maxCards).map((e) => e.$1).toList();
 }
 
 class Topic {

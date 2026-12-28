@@ -11,9 +11,10 @@ import 'hadeeth_repository.dart';
 ///    pgvector endpoint behind the web search box. Answers with ids plus a
 ///    similarity score, so hits are hydrated from the CDN afterwards.
 /// 2. `keyword` — the Meilisearch index behind the web edition's keyword tier.
-///    Only reachable when a key is supplied at build time: the deployed API
-///    pins `Access-Control-Allow-Origin: https://hadeeth.id`, so a browser on
-///    any other origin is blocked, while the Android app has no CORS at all.
+///    The router worker answers `Access-Control-Allow-Origin: *`, so the web
+///    build reaches it from /app/ too. The key is the same public search-only
+///    key the web edition ships in `js/api.js`; it grants search and nothing
+///    else. A build-time override still wins:
 ///
 ///      flutter build web --dart-define=MEILI_KEY=<key>
 ///
@@ -21,7 +22,15 @@ import 'hadeeth_repository.dart';
 class SearchService {
   SearchService({http.Client? client, String? meiliKey})
       : _client = client ?? http.Client(),
-        _meiliKey = meiliKey ?? const String.fromEnvironment('MEILI_KEY');
+        _meiliKey = meiliKey ??
+            const String.fromEnvironment(
+              'MEILI_KEY',
+              defaultValue: _publicSearchKey,
+            );
+
+  /// Search-only key published in the web edition's own `js/api.js`.
+  static const _publicSearchKey =
+      '5097f0a23f1728b653e9f31a8cefba073f47ab04e47fd3ed75348a46c8182a4e';
 
   final http.Client _client;
   final String _meiliKey;
@@ -70,21 +79,35 @@ class SearchService {
   /// total and a way to reach the next page.
   Future<MeiliPage> meiliPage(String query, {String bookFilter = 'all', int limit = 20, int offset = 0}) async {
     if (!_canMeili) throw StateError('meili key not configured');
-    final payload = <String, dynamic>{
-      'q': query,
-      'limit': limit.clamp(1, 50),
-      if (offset > 0) 'offset': offset,
-    };
-    if (bookFilter != 'all') payload['filter'] = 'collection = "$bookFilter"';
-    final res = await _client
-        .post(
-          Uri.parse(_meiliUrl),
-          headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer $_meiliKey'},
-          body: jsonEncode(payload),
-        )
-        .timeout(const Duration(seconds: 20));
-    if (res.statusCode != 200) throw Exception('Keyword HTTP ${res.statusCode}');
-    final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+    Future<Map<String, dynamic>> page(String strategy) async {
+      final payload = <String, dynamic>{
+        'q': query,
+        'limit': limit.clamp(1, 50),
+        // The web edition sends `all` first: Meili's default `last` strategy
+        // splits the Arabic definite article `ال` and matches almost every
+        // hadith as soon as that token hits (78k hits for "Abu Hurairah").
+        'matchingStrategy': strategy,
+        if (offset > 0) 'offset': offset,
+      };
+      if (bookFilter != 'all') payload['filter'] = 'collection = "$bookFilter"';
+      final res = await _client
+          .post(
+            Uri.parse(_meiliUrl),
+            headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer $_meiliKey'},
+            body: jsonEncode(payload),
+          )
+          .timeout(const Duration(seconds: 20));
+      if (res.statusCode != 200) throw Exception('Keyword HTTP ${res.statusCode}');
+      return jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+    }
+
+    var data = await page('all');
+    final firstHits = (data['hits'] as List?) ?? const [];
+    // `all` is precise but unforgiving on a long query; `frequency` drops the
+    // fewest words instead of falling back to `last`, which matches everything.
+    if (firstHits.isEmpty && query.trim().split(RegExp(r'\s+')).length > 1) {
+      data = await page('frequency');
+    }
     final hits = (data['hits'] as List?) ?? const [];
     final total = data['estimatedTotalHits'] is num
         ? (data['estimatedTotalHits'] as num).toInt()

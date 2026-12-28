@@ -219,12 +219,17 @@ class _ScholarsPageState extends State<ScholarsPage> {
     final p = context.p;
     final lang = context.watch<AppState>().lang;
     final q = _query.toLowerCase();
-    final filtered = q.isEmpty
-        ? _rawis.take(60).toList()
-        : _rawis
-            .where((r) => r.nameEn.toLowerCase().contains(q) || r.nameId.toLowerCase().contains(q) || r.nameAr.contains(_query))
-            .take(120)
-            .toList();
+    // The registry order is arbitrary, so the front of the list read like a
+    // sample. The web edition sorts by narration count, then name; use the same
+    // order and the same cap.
+    final ordered = q.isEmpty
+        ? (List<Rawi>.of(_rawis)
+            ..sort((a, b) {
+              final c = b.counts.compareTo(a.counts);
+              return c != 0 ? c : a.nameEn.toLowerCase().compareTo(b.nameEn.toLowerCase());
+            }))
+        : _rawis.where((r) => r.nameEn.toLowerCase().contains(q) || r.nameId.toLowerCase().contains(q) || r.nameAr.contains(_query)).toList();
+    final filtered = q.isEmpty ? ordered.take(60).toList() : ordered.take(120).toList();
 
     return Scaffold(
       body: SafeArea(
@@ -296,6 +301,13 @@ class _ScholarsPageState extends State<ScholarsPage> {
                                         crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
                                           Text(r.name(lang), style: HText.bodySm.copyWith(color: p.textPrimary, fontWeight: FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis),
+                                          if (r.nameAr.isNotEmpty) ...[
+                                            const SizedBox(height: 2),
+                                            Directionality(
+                                              textDirection: TextDirection.rtl,
+                                              child: Text(r.nameAr, style: HText.bodySm.copyWith(color: p.textSecondary, fontSize: 12.5), maxLines: 1, overflow: TextOverflow.ellipsis),
+                                            ),
+                                          ],
                                           const SizedBox(height: 2),
                                           Text(
                                             [

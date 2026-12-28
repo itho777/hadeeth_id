@@ -7,6 +7,7 @@ import '../models.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import 'hadith_detail_page.dart';
+import 'scholar_page.dart';
 import 'widgets.dart';
 
 class SearchPage extends StatefulWidget {
@@ -33,6 +34,7 @@ class _SearchPageState extends State<SearchPage> {
   String _engine = '';
   String _notice = '';
   int? _total;
+  List<Rawi> _narrators = const [];
   bool _hasMore = false;
   bool _loadingMore = false;
   bool _hydrating = false;
@@ -79,6 +81,7 @@ class _SearchPageState extends State<SearchPage> {
       _didSearch = true;
       _total = null;
       _hasMore = false;
+      _narrators = const [];
     });
     final service = context.read<SearchService>();
     final repo = context.read<HadeethRepository>();
@@ -100,6 +103,10 @@ class _SearchPageState extends State<SearchPage> {
       _total = set.total;
       _hasMore = set.hasMore;
     });
+    // A query that names a narrator should lead with the person, exactly as
+    // the web edition does. The roster is cached by the repository, so the
+    // second search costs nothing.
+    _matchNarrators(q, seq);
     await _hydrate();
     if (!mounted || seq != _searchSeq) return;
     // The API returns ids only, so a grade filter can only be applied once the
@@ -139,6 +146,15 @@ class _SearchPageState extends State<SearchPage> {
     } catch (_) {
       if (mounted) setState(() => _loadingMore = false);
     }
+  }
+
+  Future<void> _matchNarrators(String q, int seq) async {
+    try {
+      final rawis = await context.read<HadeethRepository>().rawis();
+      if (!mounted || seq != _searchSeq) return;
+      final cards = matchRawisToQuery(rawis, q);
+      if (mounted) setState(() => _narrators = cards);
+    } catch (_) {/* narrator cards are an extra, never a failed search */}
   }
 
   /// Switching tier re-runs an existing query so the reader sees the other
@@ -402,9 +418,16 @@ class _SearchPageState extends State<SearchPage> {
         Expanded(
           child: ListView.builder(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 26),
-            itemCount: _results.length + (_hasMore ? 1 : 0),
+            itemCount: _narrators.length + _results.length + (_hasMore ? 1 : 0),
             itemBuilder: (context, i) {
-              if (i == _results.length) {
+              if (i < _narrators.length) {
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 11),
+                  child: _narratorCard(context, _narrators[i], lang),
+                );
+              }
+              final ri = i - _narrators.length;
+              if (ri == _results.length) {
                 return Padding(
                   padding: const EdgeInsets.only(top: 4, bottom: 12),
                   child: Center(
@@ -420,12 +443,57 @@ class _SearchPageState extends State<SearchPage> {
               }
               return Padding(
                 padding: const EdgeInsets.only(bottom: 11),
-                child: _hit(context, _results[i], lang),
+                child: _hit(context, _results[ri], lang),
               );
             },
           ),
         ),
       ],
+    );
+  }
+
+  Widget _narratorCard(BuildContext context, Rawi rawi, String lang) {
+    final p = context.p;
+    final name = rawi.name(lang).isNotEmpty ? rawi.name(lang) : rawi.nameEn;
+    final meta = [
+      if (rawi.counts > 0) '${formatNumber(rawi.counts)} ${t('hadiths', 'hadis', lang)}',
+      if (rawi.deathAh.isNotEmpty) '${t('d.', 'w.')} ${rawi.deathYear}',
+      if (rawi.residence.isNotEmpty && rawi.residence != '-') rawi.residence,
+    ].join('  ·  ');
+    return CardSurface(
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ScholarPage(rawi: rawi))),
+      padding: const EdgeInsets.fromLTRB(15, 12, 15, 12),
+      child: Row(
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(color: p.surfaceLow, shape: BoxShape.circle, border: Border.all(color: p.border)),
+            alignment: Alignment.center,
+            child: Text(rawi.initial, style: HText.label.copyWith(color: p.emerald, fontSize: 11)),
+          ),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(name, style: HText.bodySm.copyWith(color: p.textPrimary, fontWeight: FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis),
+                if (rawi.nameAr.isNotEmpty)
+                  Directionality(
+                    textDirection: TextDirection.rtl,
+                    child: Text(rawi.nameAr, style: HText.bodySm.copyWith(color: p.textSecondary, fontSize: 12.5), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ),
+                if (meta.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(meta, style: HText.labelSm.copyWith(color: p.textMuted, fontSize: 9.5), maxLines: 1, overflow: TextOverflow.ellipsis),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(t('Narrator', 'Perawi', lang), style: HText.labelSm.copyWith(color: p.emerald, fontSize: 10)),
+        ],
+      ),
     );
   }
 

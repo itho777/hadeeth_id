@@ -288,6 +288,50 @@ void main() {
     expect(sufyan.nameAr, contains('سفيان'));
   });
 
+  test('keyword tier asks for strict matching and drops to frequency on no hits', () async {
+    var seen = <String>[];
+    final client = MockClient((req) async {
+      final body = jsonDecode(req.body) as Map<String, dynamic>;
+      seen.add(body['matchingStrategy'] as String? ?? '');
+      final strict = body['matchingStrategy'] == 'all';
+      return http.Response.bytes(
+        utf8.encode(jsonEncode({
+          'hits': strict
+              ? []
+              : [
+                  {'id': 'lidwa__bukhari__1', 'collection': 'bukhari', 'hadith_number': '1',
+                   'text_ar': 'إنما الأعمال بالنيات', 'text_id': 'niat', 'grade': 'Sahih'},
+                ],
+          'estimatedTotalHits': strict ? 0 : 1,
+        })),
+        200,
+      );
+    });
+    final page = await SearchService(client: client, meiliKey: 'test-key')
+        .meiliPage('niat dan amal');
+    expect(seen, ['all', 'frequency']);
+    expect(page.hits, hasLength(1));
+    expect(page.total, 1);
+  });
+
+  test('latinOf peels trailing separators left by a stripped Arabic name', () {
+    expect(latinOf('Abu Hurairah ( أبو هريرة - عبد الرحمن بن صخر'), 'Abu Hurairah');
+    expect(latinOf("'Ali bin al-Husain bin 'Ali علي بن الحسين - زين العابدين"),
+        "'Ali bin al-Husain bin 'Ali");
+  });
+
+  test('matchRawisToQuery ranks exact names first and skips lone particles', () {
+    final rawis = [
+      Rawi(id: '1', nameAr: '', nameEn: 'Mahrar bin Abi Huraira', nameId: '', kunyah: '',
+          residence: '', deathAh: '', role: '', roleId: '', grade: '', counts: 3),
+      Rawi(id: '13', nameAr: 'أبو هريرة', nameEn: 'Abu Hurairah', nameId: '', kunyah: 'Abu Hurairah',
+          residence: '', deathAh: '59 H', role: '', roleId: '', grade: '', counts: 299),
+    ];
+    final cards = matchRawisToQuery(rawis, 'Abu Hurairah');
+    expect(cards.first.id, '13');
+    expect(matchRawisToQuery(rawis, 'Abu'), isEmpty);
+  });
+
   test('semantic search parses the ids-only production response', () async {
     final hits = await SearchService(client: fixtureClient()).semantic('niat');
     expect(hits, hasLength(1));
