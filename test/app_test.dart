@@ -274,6 +274,20 @@ void main() {
     },
   );
 
+  test('narrator roster applies the web roster overrides and count parsing', () async {
+    final rawis = await fixtureRepo().rawis();
+    expect(rawis, isNotEmpty);
+
+    // "1 Hadiths" must parse as 1, not 0, or the row is dropped by the
+    // counts > 0 filter below.
+    final ayf = rawis.firstWhere((r) => r.id == '7352');
+    expect(ayf.counts, 1);
+
+    // lidwa_3443 carries a canonical Arabic name in rawi_overrides.json.
+    final sufyan = rawis.firstWhere((r) => r.id == 'lidwa_3443');
+    expect(sufyan.nameAr, contains('سفيان'));
+  });
+
   test('semantic search parses the ids-only production response', () async {
     final hits = await SearchService(client: fixtureClient()).semantic('niat');
     expect(hits, hasLength(1));

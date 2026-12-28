@@ -64,9 +64,17 @@ class SearchService {
   }
 
   /// Meilisearch keyword tier. Documents come back whole, so no hydration step.
-  Future<List<SearchHit>> meili(String query, {String bookFilter = 'all', int limit = 20}) async {
+  ///
+  /// Returns the page plus `estimatedTotalHits` from the response, because a
+  /// capped page of 20 rows is not "20 results" — the reader is owed the real
+  /// total and a way to reach the next page.
+  Future<MeiliPage> meiliPage(String query, {String bookFilter = 'all', int limit = 20, int offset = 0}) async {
     if (!_canMeili) throw StateError('meili key not configured');
-    final payload = <String, dynamic>{'q': query, 'limit': limit.clamp(1, 50)};
+    final payload = <String, dynamic>{
+      'q': query,
+      'limit': limit.clamp(1, 50),
+      if (offset > 0) 'offset': offset,
+    };
     if (bookFilter != 'all') payload['filter'] = 'collection = "$bookFilter"';
     final res = await _client
         .post(
@@ -78,23 +86,34 @@ class SearchService {
     if (res.statusCode != 200) throw Exception('Keyword HTTP ${res.statusCode}');
     final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
     final hits = (data['hits'] as List?) ?? const [];
-    return hits.whereType<Map>().map((r) {
-      final j = r.cast<String, dynamic>();
-      final bookId = _str(j['collection']).isNotEmpty ? _str(j['collection']) : _str(j['source']);
-      final en = _str(j['book_title_en']);
-      final id = _str(j['book_title_id']);
-      return SearchHit(
-        id: _str(j['id']),
-        bookId: bookId,
-        bookName: en.isNotEmpty ? en : (id.isNotEmpty ? id : bookId.toUpperCase()),
-        number: _str(j['hadith_number']),
-        arabic: _str(j['text_ar']),
-        translation: _str(j['text_id']).isNotEmpty ? _str(j['text_id']) : _str(j['text_en']),
-        english: _str(j['text_en']),
-        grade: _str(j['grade']),
-        source: 'keyword',
-      );
-    }).toList();
+    final total = data['estimatedTotalHits'] is num
+        ? (data['estimatedTotalHits'] as num).toInt()
+        : (data['totalHits'] is num ? (data['totalHits'] as num).toInt() : hits.length);
+    return MeiliPage(
+      hits: hits.whereType<Map>().map((r) {
+        final j = r.cast<String, dynamic>();
+        final bookId = _str(j['collection']).isNotEmpty ? _str(j['collection']) : _str(j['source']);
+        final en = _str(j['book_title_en']);
+        final id = _str(j['book_title_id']);
+        return SearchHit(
+          id: _str(j['id']),
+          bookId: bookId,
+          bookName: en.isNotEmpty ? en : (id.isNotEmpty ? id : bookId.toUpperCase()),
+          number: _str(j['hadith_number']),
+          arabic: _str(j['text_ar']),
+          translation: _str(j['text_id']).isNotEmpty ? _str(j['text_id']) : _str(j['text_en']),
+          english: _str(j['text_en']),
+          grade: _str(j['grade']),
+          source: 'keyword',
+        );
+      }).toList(),
+      total: total,
+    );
+  }
+
+  /// Meilisearch keyword tier, page only. Kept for callers that do not paginate.
+  Future<List<SearchHit>> meili(String query, {String bookFilter = 'all', int limit = 20}) async {
+    return (await meiliPage(query, bookFilter: bookFilter, limit: limit)).hits;
   }
 
   /// Exact substring search across downloaded collections only.
@@ -132,6 +151,7 @@ class SearchService {
     String bookFilter = 'all',
     int limit = 20,
     String method = 'keyword',
+    int offset = 0,
   }) async {
     // Keyword is the default tier (matching the web edition). A keyword query
     // that finds no lexical match is an empty result, never a silent re-rank
@@ -144,13 +164,15 @@ class SearchService {
     if (method == 'keyword') {
       if (_canMeili) {
         try {
-          final hits = await meili(query, bookFilter: bookFilter, limit: limit);
+          final page = await meiliPage(query, bookFilter: bookFilter, limit: limit, offset: offset);
           return SearchResultSet(
-            hits: hits,
+            hits: page.hits,
             method: 'keyword',
             engine: 'Meilisearch',
             fellBack: false,
-            notice: hits.isEmpty ? 'no lexical candidates' : '',
+            notice: page.hits.isEmpty ? 'no lexical candidates' : '',
+            total: page.total,
+            offset: offset,
           );
         } catch (_) {/* fall through to the offline scan below */}
       }

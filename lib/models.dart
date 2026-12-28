@@ -57,7 +57,9 @@ int _asInt(dynamic v, [int fallback = 0]) {
   if (v == null) return fallback;
   if (v is int) return v;
   if (v is num) return v.toInt();
-  return int.tryParse(v.toString()) ?? fallback;
+  final s = v.toString().trim();
+  final m = RegExp(r'^\d+').firstMatch(s);
+  return m == null ? fallback : int.tryParse(m.group(0)!) ?? fallback;
 }
 
 String _asString(dynamic v, [String fallback = '']) {
@@ -717,6 +719,16 @@ class SearchHit {
       );
 }
 
+class MeiliPage {
+  MeiliPage({required this.hits, required this.total});
+
+  final List<SearchHit> hits;
+
+  /// Real match count reported by the index (`estimatedTotalHits`), not the
+  /// page length.
+  final int total;
+}
+
 class SearchResultSet {
   SearchResultSet({
     required this.hits,
@@ -724,6 +736,8 @@ class SearchResultSet {
     required this.engine,
     required this.fellBack,
     this.notice = '',
+    this.total,
+    this.offset = 0,
   });
 
   final List<SearchHit> hits;
@@ -734,6 +748,14 @@ class SearchResultSet {
   /// Why a tier stopped — e.g. `no lexical candidates` when the keyword index
   /// matched nothing. Surfaced in the empty state so a zero is explained.
   final String notice;
+
+  /// Real total from the index when it reports one; null for tiers that do not.
+  final int? total;
+
+  /// Offset of this page, for "load more".
+  final int offset;
+
+  bool get hasMore => total != null && hits.isNotEmpty && offset + hits.length < total!;
 }
 
 class Bookmark {

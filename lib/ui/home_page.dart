@@ -25,7 +25,7 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   late final Future<List<Book>> _books;
-  late final Future<Hadith?> _hotd;
+  late Future<Hadith?> _hotd;
   late final Future<List<Topic>> _topics;
 
   @override
@@ -35,6 +35,14 @@ class _HomePageState extends State<HomePage> {
     _books = repo.books();
     _hotd = repo.hadithOfTheDay();
     _topics = repo.topics();
+  }
+
+  /// The daily pick is three CDN round-trips; when one fails the FutureBuilder
+  /// used to spin forever. Retry from the card rather than requiring a reload.
+  void _retryHotd() {
+    setState(() {
+      _hotd = context.read<HadeethRepository>().hadithOfTheDay();
+    });
   }
 
   void _openChat(String prompt) => context.read<NavController>().go(3, prompt: prompt);
@@ -202,9 +210,41 @@ class _HomePageState extends State<HomePage> {
               FutureBuilder<Hadith?>(
                 future: _hotd,
                 builder: (context, snap) {
+                  if (snap.hasError) {
+                    return CardSurface(
+                      child: Column(
+                        children: [
+                          Text(
+                            t('Could not load the hadith of the day.', 'Gagal memuat hadis hari ini.', lang),
+                            style: HText.bodySm.copyWith(color: p.textMuted),
+                          ),
+                          const SizedBox(height: 8),
+                          SecondaryButton(
+                            label: t('Retry', 'Coba lagi', lang),
+                            icon: Icons.refresh_rounded,
+                            onTap: _retryHotd,
+                          ),
+                        ],
+                      ),
+                    );
+                  }
                   if (!snap.hasData) return const CardSurface(child: LoadingBlock(message: 'Loading hadith of the day…'));
                   final h = snap.data;
-                  if (h == null) return CardSurface(child: Text(t('Hadith unavailable.', 'Hadis belum dapat dimuat.', lang), style: HText.bodySm));
+                  if (h == null) {
+                    return CardSurface(
+                      child: Column(
+                        children: [
+                          Text(t('Hadith unavailable.', 'Hadis belum dapat dimuat.', lang), style: HText.bodySm),
+                          const SizedBox(height: 8),
+                          SecondaryButton(
+                            label: t('Retry', 'Coba lagi', lang),
+                            icon: Icons.refresh_rounded,
+                            onTap: _retryHotd,
+                          ),
+                        ],
+                      ),
+                    );
+                  }
                   return _hotdCard(context, h, lang, state);
                 },
               ),
@@ -464,7 +504,15 @@ class _HomePageState extends State<HomePage> {
                 child: Text(rank.toString().padLeft(2, '0'), style: HText.labelSm.copyWith(fontSize: 9, color: p.emerald)),
               ),
               const Spacer(),
-              GradeBadge(label: t('Sahih', 'Sahih', lang), tier: 'sahih', small: true),
+              // Use the collection's own grade summary rather than a blanket
+              // "Sahih": the nine core books include the Sunan, whose narrations
+              // vary, and the registry already labels each one honestly.
+              if (book.gradeSummary.isNotEmpty)
+                GradeBadge(
+                  label: book.gradeSummary,
+                  tier: book.isSahih ? 'sahih' : 'unknown',
+                  small: true,
+                ),
             ],
           ),
           const SizedBox(height: 14),

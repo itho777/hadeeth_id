@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:path_provider/path_provider.dart';
 
 /// Offline mirror of the R2 key layout. A downloaded book keeps exactly the
@@ -26,21 +27,27 @@ class LocalStore {
     return dir;
   }
 
+  /// Web has no path_provider implementation and no filesystem, so the offline
+  /// mirror is disabled there: every read reports "not on disk" and the caller
+  /// falls through to R2. Without this, `getApplicationSupportDirectory` threw
+  /// MissingPluginException on every hadith detail page.
   Future<File> file(String path) async {
     final r = await root();
     final f = File('${r.path}${Platform.pathSeparator}${path.replaceAll('/', Platform.pathSeparator)}');
     return f;
   }
 
-  Future<bool> has(String path) async => (await file(path)).exists();
+  Future<bool> has(String path) async => !kIsWeb && await (await file(path)).exists();
 
   Future<String?> readFull(String path) async {
+    if (kIsWeb) return null;
     final f = await file(path);
     if (!await f.exists()) return null;
     return f.readAsString();
   }
 
   Future<String?> readRange(String path, int start, int end) async {
+    if (kIsWeb) return null;
     final f = await file(path);
     if (!await f.exists()) return null;
     final raf = await f.open();

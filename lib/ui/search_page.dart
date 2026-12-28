@@ -32,6 +32,9 @@ class _SearchPageState extends State<SearchPage> {
   String? _error;
   String _engine = '';
   String _notice = '';
+  int? _total;
+  bool _hasMore = false;
+  bool _loadingMore = false;
   bool _hydrating = false;
   bool _didSearch = false;
   int _searchSeq = 0;
@@ -74,6 +77,8 @@ class _SearchPageState extends State<SearchPage> {
       _engine = '';
       _notice = '';
       _didSearch = true;
+      _total = null;
+      _hasMore = false;
     });
     final service = context.read<SearchService>();
     final repo = context.read<HadeethRepository>();
@@ -92,6 +97,8 @@ class _SearchPageState extends State<SearchPage> {
       _loading = false;
       _engine = set.fellBack ? 'fallback: ${set.engine}' : set.engine;
       _notice = set.notice;
+      _total = set.total;
+      _hasMore = set.hasMore;
     });
     await _hydrate();
     if (!mounted || seq != _searchSeq) return;
@@ -101,6 +108,36 @@ class _SearchPageState extends State<SearchPage> {
       setState(() {
         _results = _results.where((h) => h.grade.toLowerCase().contains('sahih') || h.grade.toLowerCase().contains('shahih')).toList();
       });
+    }
+  }
+
+  /// Next page of the same query: same ranking, offset moved forward.
+  Future<void> _loadMore() async {
+    if (_loadingMore || !_hasMore) return;
+    final q = _controller.text.trim();
+    if (q.isEmpty) return;
+    final seq = _searchSeq;
+    setState(() => _loadingMore = true);
+    try {
+      final set = await context.read<SearchService>().search(
+            query: q,
+            repo: context.read<HadeethRepository>(),
+            bookFilter: _bookFilter,
+            method: _mode,
+            offset: _results.length,
+          );
+      if (!mounted || seq != _searchSeq) return;
+      final seen = _results.map((h) => '${h.bookId}|${h.number}').toSet();
+      final fresh = set.hits.where((h) => seen.add('${h.bookId}|${h.number}')).toList();
+      setState(() {
+        _results.addAll(fresh);
+        _total = set.total ?? _total;
+        _hasMore = set.hasMore && fresh.isNotEmpty;
+        _loadingMore = false;
+      });
+      await _hydrate();
+    } catch (_) {
+      if (mounted) setState(() => _loadingMore = false);
     }
   }
 
@@ -348,7 +385,11 @@ class _SearchPageState extends State<SearchPage> {
           child: Row(
             children: [
               Text(
-                '${_results.length} ${_results.length == 1 ? t('result', 'hasil', lang) : t('results', 'hasil', lang)}',
+                // Show the index's real total when it reports one, so "20 hasil"
+                // is never a page length passed off as the whole answer.
+                _total != null
+                    ? '${formatNumber(_results.length)} ${t('of', 'dari', lang)} ${formatNumber(_total!)} ${t('results', 'hasil', lang)}'
+                    : '${_results.length} ${_results.length == 1 ? t('result', 'hasil', lang) : t('results', 'hasil', lang)}',
                 style: HText.labelSm.copyWith(color: p.textSecondary, fontSize: 10),
               ),
               const SizedBox(width: 8),
@@ -361,11 +402,27 @@ class _SearchPageState extends State<SearchPage> {
         Expanded(
           child: ListView.builder(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 26),
-            itemCount: _results.length,
-            itemBuilder: (context, i) => Padding(
-              padding: const EdgeInsets.only(bottom: 11),
-              child: _hit(context, _results[i], lang),
-            ),
+            itemCount: _results.length + (_hasMore ? 1 : 0),
+            itemBuilder: (context, i) {
+              if (i == _results.length) {
+                return Padding(
+                  padding: const EdgeInsets.only(top: 4, bottom: 12),
+                  child: Center(
+                    child: _loadingMore
+                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                        : SecondaryButton(
+                            label: t('Load more results', 'Muat hasil lain', lang),
+                            icon: Icons.expand_more_rounded,
+                            onTap: _loadMore,
+                          ),
+                  ),
+                );
+              }
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 11),
+                child: _hit(context, _results[i], lang),
+              );
+            },
           ),
         ),
       ],

@@ -20,7 +20,7 @@ class ChaptersPage extends StatefulWidget {
 }
 
 class _ChaptersPageState extends State<ChaptersPage> {
-  late final Future<List<Chapter>> _chapters;
+  late Future<List<Chapter>> _chapters;
   final _filter = TextEditingController();
   String _query = '';
 
@@ -29,6 +29,13 @@ class _ChaptersPageState extends State<ChaptersPage> {
     super.initState();
     _chapters = context.read<HadeethRepository>().chapters(widget.book.id);
     _filter.addListener(() => setState(() => _query = _filter.text.trim().toLowerCase()));
+  }
+
+  /// A failed chapter fetch is retryable; the earlier error state was a dead end.
+  void _retry() {
+    setState(() {
+      _chapters = context.read<HadeethRepository>().chapters(widget.book.id, refresh: true);
+    });
   }
 
   @override
@@ -68,7 +75,7 @@ class _ChaptersPageState extends State<ChaptersPage> {
               child: FutureBuilder<List<Chapter>>(
                 future: _chapters,
                 builder: (context, snap) {
-                  if (snap.hasError) return EmptyState(icon: Icons.cloud_off_outlined, title: t('Could not load chapters', 'Gagal memuat bab', lang), message: t('Check your connection and pull again.', 'Periksa koneksi lalu coba lagi.', lang));
+                  if (snap.hasError) return EmptyState(icon: Icons.cloud_off_outlined, title: t('Could not load chapters', 'Gagal memuat bab', lang), message: t('Check your connection and try again.', 'Periksa koneksi lalu coba lagi.', lang), action: SecondaryButton(label: t('Retry', 'Coba lagi', lang), icon: Icons.refresh_rounded, onTap: _retry));
                   if (!snap.hasData) return const LoadingBlock(message: 'Loading chapters…');
                   final all = snap.data!;
                   final chapters = _query.isEmpty

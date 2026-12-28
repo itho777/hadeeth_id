@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/services.dart' show rootBundle;
 
 import '../models.dart';
 import 'auth_service.dart';
@@ -87,6 +90,7 @@ class HadeethRepository {
   List<TopicEntry>? _topicIndex;
   List<Rawi>? _rawis;
   Map<String, Rawi>? _rawiById;
+  Map<String, dynamic>? _rawiOverrides;
   final Map<String, Future<List<Map<String, dynamic>>>> _crossLinkCache = {};
   final Map<String, Future<Syarah?>> _syarahCache = {};
 
@@ -1078,10 +1082,102 @@ class HadeethRepository {
     onProgress?.call(0.1);
     final rows = await remote.fetchNdjson('rawis/rawis.ndjson', timeout: const Duration(seconds: 40));
     onProgress?.call(0.9);
-    _rawis = rows.map(Rawi.fromJson).where((r) => r.nameEn.isNotEmpty).toList();
+    final ov = await _loadRawiOverrides();
+    // The web roster applies the same overrides before filtering: hidden rows
+    // are dropped, corrected rows still list, and a row with no narration count
+    // never appears. Keeping the three in step means the app shows the same
+    // roster as the site instead of 386 extra rows nobody can open.
+    _rawis = rows
+        .map(Rawi.fromJson)
+        .where((r) => r.nameEn.isNotEmpty && r.counts > 0 && !_rawiHidden(ov, r.id))
+        .map((r) => _applyRawiOverrides(ov, r))
+        .toList();
     _rawiById = {for (final r in _rawis!) r.id: r};
     onProgress?.call(1);
     return _rawis!;
+  }
+
+  /// `assets/data/rawi_overrides.json` is the web build's `js/rawi_overrides.js`
+  /// (generated from the same roster): id-keyed corrections only, never a
+  /// substring match. Missing or unreadable asset means no overrides, not an
+  /// error — every caller still gets the roster as shipped.
+  Future<Map<String, dynamic>> _loadRawiOverrides() async {
+    final cached = _rawiOverrides;
+    if (cached != null) return cached;
+    Map<String, dynamic> ov = const {};
+    try {
+      final text = await rootBundle.loadString('assets/data/rawi_overrides.json');
+      final decoded = jsonDecode(text);
+      if (decoded is Map) ov = decoded.cast<String, dynamic>();
+    } catch (_) {
+      ov = const {};
+    }
+    _rawiOverrides = ov;
+    return ov;
+  }
+
+  /// Both spellings the override table uses (`lidwa_5913` and `5913`) are
+  /// resolved, exactly like the web's `applyRawiOverrides`.
+  static List<String> _rawiKeys(String id) {
+    if (id.isEmpty) return const [];
+    if (id.startsWith('rawi_')) return [id, id.substring(5)];
+    return [id, 'rawi_$id'];
+  }
+
+  static bool _rawiHidden(Map<String, dynamic> ov, String id) {
+    final hide = ov['hide'];
+    final merge = ov['merge'];
+    for (final k in _rawiKeys(id)) {
+      if (hide is Map && hide.containsKey(k)) return true;
+      if (merge is Map && merge.containsKey(k)) return true;
+    }
+    return false;
+  }
+
+  static Rawi _applyRawiOverrides(Map<String, dynamic> ov, Rawi r) {
+    if (ov.isEmpty) return r;
+    final ar = ov['ar'];
+    final name = ov['name'];
+    final cleanup = ov['cleanup'];
+    final transparent = ov['transparent'];
+    var nameAr = r.nameAr;
+    var nameEn = r.nameEn;
+    var nameId = r.nameId;
+    for (final k in _rawiKeys(r.id)) {
+      if (ar is Map && ar[k] is List && (ar[k] as List).isNotEmpty) {
+        nameAr = '${(ar[k] as List).first}';
+      }
+      // A placeholder has no person behind it, so it gets no Arabic — its own
+      // `ar` field holds the Indonesian label, which must not be shown as if it
+      // were the Arabic name.
+      if (transparent is Map && transparent[k] == true) nameAr = '';
+      if (name is Map && name[k] is String) {
+        nameEn = name[k] as String;
+        nameId = name[k] as String;
+      }
+      // cleanup: punctuation only, and only on a field that is the same name
+      // as the cleaned value once spacing/punctuation is ignored.
+      if (cleanup is Map && cleanup[k] is String) {
+        final want = (cleanup[k] as String).replaceAll(RegExp(r'[\s(;]'), '');
+        String norm(String s) => s.replaceAll(RegExp(r'[\s(;]'), '');
+        if (norm(nameEn) == want && nameEn != cleanup[k]) nameEn = cleanup[k] as String;
+        if (norm(nameId) == want && nameId != cleanup[k]) nameId = cleanup[k] as String;
+      }
+    }
+    if (nameAr == r.nameAr && nameEn == r.nameEn && nameId == r.nameId) return r;
+    return Rawi(
+      id: r.id,
+      nameAr: nameAr,
+      nameEn: nameEn,
+      nameId: nameId,
+      kunyah: r.kunyah,
+      residence: r.residence,
+      deathAh: r.deathAh,
+      role: r.role,
+      roleId: r.roleId,
+      grade: r.grade,
+      counts: r.counts,
+    );
   }
 
   /// Byte-range index of `rawis/rawis.ndjson`, read once and kept.
@@ -1161,10 +1257,11 @@ class HadeethRepository {
           .fetchRange('rawis/rawis.ndjson', ranges[i][0], ranges[i][1])
           .catchError((_) => '');
       if (text.isEmpty) continue;
+      final ov = await _loadRawiOverrides();
       for (final row in parseNdjson(text).whereType<Map>()) {
         final rawi = Rawi.fromJson(row.cast<String, dynamic>());
         if (rawi.id.isEmpty) continue;
-        out[rawi.id] = rawi;
+        out[rawi.id] = _applyRawiOverrides(ov, rawi);
       }
     }
     return out;
