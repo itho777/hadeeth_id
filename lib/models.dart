@@ -608,6 +608,10 @@ List<Rawi> matchRawisToQuery(Iterable<Rawi> rawis, String query, {int maxCards =
   cards.sort((a, b) {
     final exact = (b.$2 ? 1 : 0).compareTo(a.$2 ? 1 : 0);
     if (exact != 0) return exact;
+    // Same person under two registry rows: keep the roster's count-first order
+    // so the 8,743-narration card leads the 299 curated one.
+    final count = b.$1.counts.compareTo(a.$1.counts);
+    if (count != 0) return count;
     return a.$1.id.compareTo(b.$1.id);
   });
   return cards.take(maxCards).map((e) => e.$1).toList();

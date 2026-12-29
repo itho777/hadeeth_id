@@ -221,14 +221,25 @@ class _ScholarsPageState extends State<ScholarsPage> {
     final q = _query.toLowerCase();
     // The registry order is arbitrary, so the front of the list read like a
     // sample. The web edition sorts by narration count, then name; use the same
-    // order and the same cap.
+    // order and the same cap — for a query too, or a search returns the small
+    // curated record ahead of the roster's 8,743-narration card.
+    int byCount(Rawi a, Rawi b) {
+      final c = b.counts.compareTo(a.counts);
+      return c != 0 ? c : a.nameEn.toLowerCase().compareTo(b.nameEn.toLowerCase());
+    }
+
     final ordered = q.isEmpty
-        ? (List<Rawi>.of(_rawis)
-            ..sort((a, b) {
-              final c = b.counts.compareTo(a.counts);
-              return c != 0 ? c : a.nameEn.toLowerCase().compareTo(b.nameEn.toLowerCase());
-            }))
-        : _rawis.where((r) => r.nameEn.toLowerCase().contains(q) || r.nameId.toLowerCase().contains(q) || r.nameAr.contains(_query)).toList();
+        ? (List<Rawi>.of(_rawis)..sort(byCount))
+        : (_rawis
+              .where((r) =>
+                  r.nameEn.toLowerCase().contains(q) ||
+                  r.nameId.toLowerCase().contains(q) ||
+                  // The web's matchRawisToQuery folds the kunyah in: "Abu
+                  // Hurairah" is the kunyah of `Abdur Rahman bin Shakhr`.
+                  r.kunyah.toLowerCase().contains(q) ||
+                  r.nameAr.contains(_query))
+              .toList()
+            ..sort(byCount));
     final filtered = q.isEmpty ? ordered.take(60).toList() : ordered.take(120).toList();
 
     return Scaffold(
