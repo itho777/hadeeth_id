@@ -15,7 +15,7 @@ import 'widgets.dart';
 
 /// Display version, kept in step with pubspec.yaml's `version:` line.
 /// Bump both together: the settings page and any release note read this one.
-const String kAppVersion = 'v1.0.0-beta1';
+const String kAppVersion = 'v1.0.0-beta2';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
