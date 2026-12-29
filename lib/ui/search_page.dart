@@ -251,20 +251,42 @@ class _SearchPageState extends State<SearchPage> {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(
                 children: [
-                  ChipButton(label: t('Keyword', 'Kata kunci', lang), selected: _mode == 'keyword', onTap: () => _setMode('keyword')),
+                  // The three tier chips and the collection filter share one
+                  // line, so the filter shrinks (ellipsis) rather than pushing
+                  // the row past the edge on a narrow phone.
+                  Expanded(
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          ChipButton(label: t('Keyword', 'Kata kunci', lang), selected: _mode == 'keyword', onTap: () => _setMode('keyword')),
+                          const SizedBox(width: 8),
+                          ChipButton(label: t('AI semantic', 'AI semantik', lang), selected: _mode == 'semantic', onTap: () => _setMode('semantic')),
+                          const SizedBox(width: 8),
+                          ChipButton(label: t('Offline', 'Luring', lang), selected: _mode == 'offline', onTap: () => _setMode('offline')),
+                        ],
+                      ),
+                    ),
+                  ),
                   const SizedBox(width: 8),
-                  ChipButton(label: t('AI semantic', 'AI semantik', lang), selected: _mode == 'semantic', onTap: () => _setMode('semantic')),
-                  const SizedBox(width: 8),
-                  ChipButton(label: t('Offline', 'Luring', lang), selected: _mode == 'offline', onTap: () => _setMode('offline')),
-                  const Spacer(),
-                  GestureDetector(
-                    onTap: _pickBook,
-                    child: Row(
-                      children: [
-                        Icon(Icons.tune_rounded, size: 15, color: p.textMuted),
-                        const SizedBox(width: 5),
-                        Text(_bookFilter == 'all' ? t('All collections', 'Semua kitab', lang) : _bookFilter, style: HText.labelSm.copyWith(color: p.textSecondary, fontSize: 10)),
-                      ],
+                  Flexible(
+                    child: GestureDetector(
+                      onTap: _pickBook,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.tune_rounded, size: 15, color: p.textMuted),
+                          const SizedBox(width: 5),
+                          Flexible(
+                            child: Text(
+                              _bookFilter == 'all' ? t('All collections', 'Semua kitab', lang) : _bookFilter,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: HText.labelSm.copyWith(color: p.textSecondary, fontSize: 10),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ],

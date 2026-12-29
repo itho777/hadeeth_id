@@ -503,15 +503,22 @@ class _HomePageState extends State<HomePage> {
                 alignment: Alignment.center,
                 child: Text(rank.toString().padLeft(2, '0'), style: HText.labelSm.copyWith(fontSize: 9, color: p.emerald)),
               ),
-              const Spacer(),
+              const SizedBox(width: 6),
               // Use the collection's own grade summary rather than a blanket
               // "Sahih": the nine core books include the Sunan, whose narrations
               // vary, and the registry already labels each one honestly.
+              // The summary can run long ("صحيح، حسن، وضعيف (Varies)"), so it
+              // has to shrink inside the row instead of pushing past the card.
               if (book.gradeSummary.isNotEmpty)
-                GradeBadge(
-                  label: book.gradeSummary,
-                  tier: book.isSahih ? 'sahih' : 'unknown',
-                  small: true,
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: GradeBadge(
+                      label: book.gradeSummary,
+                      tier: book.isSahih ? 'sahih' : 'unknown',
+                      small: true,
+                    ),
+                  ),
                 ),
             ],
           ),
