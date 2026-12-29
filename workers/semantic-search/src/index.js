@@ -15,13 +15,10 @@ const ALLOWED_ORIGINS = [
   'https://www.hadeeth.id',
 ];
 
-// Abuse limits. The endpoint embeds every query with bge-m3, so an unthrottled
-// caller burns Workers AI neurons. The Rate Limiting binding is the hard
-// per-location burst gate; the KV counters add an hourly per-IP cap and a
-// daily global ceiling so one IP (or many) cannot drain the quota.
+// Abuse limits. Each /api/search call embeds the query with bge-m3, so the
+// endpoint needs a burst gate. The Workers Rate Limiting binding is that gate;
+// no KV counters (per-request KV writes burned the daily write budget).
 const MAX_Q_CHARS = 500;
-const RATE_LIMIT_HOUR = 200; // searches per IP per hour
-const RATE_LIMIT_DAY = 15000; // searches per day across all callers
 
 function clientIp(request) {
   return request.headers.get('CF-Connecting-IP') || '';
@@ -39,23 +36,7 @@ async function withinLimits(request, env) {
       /* a limiter outage must not take search down */
     }
   }
-
-  if (!env.SEARCH_KV) return true;
-  const hourKey = `s:${ip}:${Math.floor(Date.now() / 3600000)}`;
-  const dayKey = `sd:${new Date().toISOString().slice(0, 10)}`;
-  try {
-    const hourUsed = Number((await env.SEARCH_KV.get(hourKey)) || 0);
-    if (hourUsed >= RATE_LIMIT_HOUR) return false;
-    const dayUsed = Number((await env.SEARCH_KV.get(dayKey)) || 0);
-    if (dayUsed >= RATE_LIMIT_DAY) return false;
-    await Promise.all([
-      env.SEARCH_KV.put(hourKey, String(hourUsed + 1), { expirationTtl: 7200 }),
-      env.SEARCH_KV.put(dayKey, String(dayUsed + 1), { expirationTtl: 172800 }),
-    ]);
-    return true;
-  } catch {
-    return true;
-  }
+  return true;
 }
 
 function cors(request) {

@@ -9,12 +9,9 @@ binding = "AI"
 SUPABASE_URL = "https://idokyspokenbmzoegahq.supabase.co"
 SUPABASE_ANON_KEY = "sb_publishable_Hz6k4Jp7rdSxwXCk1AO-sQ_r93N88QR"
 
-# Abuse limits (added 29 Dec 2026). Each /api/search call embeds the query with
-# bge-m3, so the endpoint needs a burst gate and an hourly/daily ceiling.
-[[kv_namespaces]]
-binding = "SEARCH_KV"
-id = "a12f340a667742e2a5cd80237a73aeda"
-
+# Abuse limit (added 29 Dec 2026). Each /api/search call embeds the query with
+# bge-m3; the Rate Limiting binding is the burst gate. No KV namespace: the
+# per-request KV counters burned the daily write budget.
 [[ratelimits]]
 name = "SEARCH_RL"
 namespace_id = "4201"
