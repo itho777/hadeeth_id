@@ -3,6 +3,15 @@ import '../models.dart';
 String normaliseEditionText(String s) =>
     s.replaceAll(RegExp(r'\s+'), ' ').trim().toLowerCase();
 
+/// Compare two texts the way a reader would: whitespace, case, punctuation and
+/// the Arabic/Unicode marks that differ between exports all ignored. Two
+/// translations that differ only by a trailing comma are the same text, and
+/// listing both reads as two sources when there is one.
+String comparableEditionText(String s) => normaliseEditionText(s)
+    .replaceAll(RegExp(r'[\p{P}\p{S}ً-ْٰـ]', unicode: true), '')
+    .replaceAll(RegExp(r'\s+'), ' ')
+    .trim();
+
 /// Display name for every language code the app can serve, keyed by the code
 /// the edition files use (`urd`, `ben`, `tam`, ...) AND the ISO-2 form the API
 /// sometimes carries (`ur`, `bn`, ...). One table, so a pill, a dropdown row
@@ -74,6 +83,7 @@ class EditionOption {
     this.edition = '',
     this.number = '',
     this.nativeNumber = '',
+    this.via = '',
     this.confidence = '',
     this.score = 0,
   });
@@ -91,6 +101,11 @@ class EditionOption {
   /// edition files use FAWAZ numbering while the app addresses LIDWA numbering.
   final String number;
   final String nativeNumber;
+
+  /// `book:number` of the row the text was read from, when it came from a
+  /// linked cluster member. The dropdown must say which hadith a text belongs
+  /// to — language plus dataset alone does not tell a reader where it lives.
+  final String via;
 
   /// Measured confidence of the link that brought this text in
   /// (`confirmed` / `probable` / `review`), and its Arabic-matn score (c4).
@@ -117,7 +132,8 @@ class EditionOption {
 
   String get label {
     final language = editionLanguageName(lang);
-    return source.isEmpty ? language : '$language · ${source.toUpperCase()}';
+    final base = source.isEmpty ? language : '$language · ${source.toUpperCase()}';
+    return via.isEmpty ? base : '$base — $via';
   }
 }
 
@@ -126,7 +142,10 @@ class EditionOption {
 /// the ID/EN tab body is skipped because it would be a second copy of the same
 /// words under a different label.
 List<EditionOption> editionOptions(Hadith h) {
-  final shown = <String>{normaliseEditionText(h.textId), normaliseEditionText(h.textEn)}..remove('');
+  final shown = <String>{
+    comparableEditionText(h.textId),
+    comparableEditionText(h.textEn),
+  }..remove('');
   final seen = <String>{};
   final out = <EditionOption>[];
   h.otherTexts.forEach((langKey, list) {
@@ -135,7 +154,7 @@ List<EditionOption> editionOptions(Hadith h) {
     for (final ed in list) {
       final text = (ed['text'] ?? '').trim();
       if (text.isEmpty) continue;
-      final normalised = normaliseEditionText(text);
+      final normalised = comparableEditionText(text);
       if (shown.contains(normalised) || !seen.add('$lang|$normalised')) continue;
       out.add(EditionOption(
         lang: lang,
@@ -144,6 +163,7 @@ List<EditionOption> editionOptions(Hadith h) {
         edition: (ed['edition'] ?? '').trim(),
         number: (ed['number'] ?? '').trim(),
         nativeNumber: h.number,
+        via: (ed['via'] ?? '').trim(),
         confidence: (ed['confidence'] ?? '').trim(),
         // otherTexts values are all strings, so the score arrives as text;
         // parse it rather than silently reading every link as 0.

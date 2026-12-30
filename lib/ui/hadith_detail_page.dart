@@ -511,11 +511,28 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
               style: HText.bodySm.copyWith(color: p.textMuted),
             )
           else
-            _translationText(
-              showBoth
-                  ? translations.values.join('\n\n')
-                  : (translations[active] ?? ''),
-              lang,
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // An empty native field filled from a linked cluster member
+                // must say so: the reader is looking at another hadith's
+                // translation, not this row's own.
+                if ((active == 'en' && h.textEnFrom.isNotEmpty) ||
+                    (active == 'id' && h.textIdFrom.isNotEmpty)) ...[
+                  _filledFromNotice(
+                    context,
+                    active == 'en' ? h.textEnFrom : h.textIdFrom,
+                    lang,
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                _translationText(
+                  showBoth
+                      ? translations.values.join('\n\n')
+                      : (translations[active] ?? ''),
+                  lang,
+                ),
+              ],
             ),
 
           // Show all translations for the selected language if multiple sources
@@ -609,6 +626,39 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
               ),
             ),
           ],
+        ],
+      ),
+    );
+  }
+
+  /// Says where a filled native translation came from, so it never reads as
+  /// this row's own text.
+  Widget _filledFromNotice(BuildContext context, String source, String lang) {
+    final p = context.p;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: p.gold.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: p.gold.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.info_outline_rounded, size: 14, color: p.gold),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              t(
+                'This row has no translation of its own. The text below was '
+                    'filled from a linked source ($source).',
+                'Baris ini tidak punya terjemahan sendiri. Teks di bawah '
+                    'dilengkapi dari sumber tertaut ($source).',
+                lang,
+              ),
+              style: HText.labelSm.copyWith(color: p.textMuted, height: 1.4),
+            ),
+          ),
         ],
       ),
     );

@@ -787,6 +787,11 @@ class HadeethRepository {
       for (final entry in native.otherTexts.entries) entry.key: List<Map<String, String>>.from(entry.value),
     };
     final usedSources = <String>{};
+    // Which linked row filled an empty native translation field, if any. The
+    // page labels that one text as linked; it must not look like this row's
+    // own translation.
+    var filledEn = '';
+    var filledId = '';
 
     for (final source in candidates) {
       final label = source.bookId == 'bukhari'
@@ -796,16 +801,30 @@ class HadeethRepository {
               : '${source.bookId} #${source.number}';
       if (textEn.isEmpty && source.textEn.isNotEmpty) {
         textEn = source.textEn;
+        filledEn = label;
         usedSources.add(label);
       }
       if (textId.isEmpty && source.textId.isNotEmpty) {
         textId = source.textId;
+        filledId = label;
         usedSources.add(label);
       }
       for (final entry in source.otherTexts.entries) {
         final existing = otherTexts[entry.key] ?? <Map<String, String>>[];
         final known = existing.map((e) => e['text']).toSet();
-        final additions = entry.value.where((e) => !known.contains(e['text'])).toList();
+        // Tag provenance on every pooled row. Without this the native sources
+        // card counted linked narrations as this row's own ("INDONESIA
+        // (12 sources)" for a row that owns one), and the pooler below skipped
+        // its own tagged copy as a duplicate.
+        final additions = entry.value
+            .where((e) => !known.contains(e['text']))
+            .map((e) => <String, String>{
+                  ...e,
+                  'origin': 'linked',
+                  if ((e['via'] ?? '').isEmpty)
+                    'via': '${source.bookId}:${source.number}',
+                })
+            .toList();
         if (additions.isNotEmpty) {
           otherTexts[entry.key] = [...existing, ...additions];
           usedSources.add(label);
@@ -853,6 +872,8 @@ class HadeethRepository {
       nativeGradingCount: native.nativeGradingCount > 0
           ? native.nativeGradingCount
           : native.gradings.length,
+      textEnFrom: filledEn,
+      textIdFrom: filledId,
       sourceNote: 'Missing fields were filled from confirmed linked source data: $sourceList.',
       sourceNoteId: 'Data yang kosong dilengkapi dari sumber tertaut terkonfirmasi: $sourceList.',
     );

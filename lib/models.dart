@@ -271,6 +271,8 @@ class Hadith {
     this.sourceNote = '',
     this.sourceNoteId = '',
     this.nativeLanguages = const <String>{},
+    this.textEnFrom = '',
+    this.textIdFrom = '',
     this.nativeRawiCount = 0,
     this.nativeGradingCount = 0,
   });
@@ -301,6 +303,13 @@ class Hadith {
   /// completion. The detail page shows only native data in the pills and keeps
   /// borrowed material in the linked selector, so the two never blur together.
   final Set<String> nativeLanguages;
+
+  /// Source label (e.g. `Sahih al-Bukhari #52`) when an empty native
+  /// translation field was filled from a linked cluster member. Empty when the
+  /// row owns its own translation. The page labels that one text as linked
+  /// rather than presenting it as this row's native translation.
+  final String textEnFrom;
+  final String textIdFrom;
   final int nativeRawiCount;
   final int nativeGradingCount;
 
@@ -480,6 +489,8 @@ class Hadith {
     String? sourceNote,
     String? sourceNoteId,
     Set<String>? nativeLanguages,
+    String? textEnFrom,
+    String? textIdFrom,
     int? nativeRawiCount,
     int? nativeGradingCount,
   }) {
@@ -503,6 +514,8 @@ class Hadith {
       sourceNote: sourceNote ?? this.sourceNote,
       sourceNoteId: sourceNoteId ?? this.sourceNoteId,
       nativeLanguages: nativeLanguages ?? this.nativeLanguages,
+      textEnFrom: textEnFrom ?? this.textEnFrom,
+      textIdFrom: textIdFrom ?? this.textIdFrom,
       nativeRawiCount: nativeRawiCount ?? this.nativeRawiCount,
       nativeGradingCount: nativeGradingCount ?? this.nativeGradingCount,
     );

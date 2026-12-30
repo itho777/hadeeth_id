@@ -934,6 +934,64 @@ void main() {
     expect(h.nativeTranslationsFor('id'), isEmpty);
   });
 
+  test('linked translations never count as native (Ahmad #163 shape)', () async {
+    // Real shape of Musnad Ahmad #163: the row owns one Indonesian translation
+    // and no English; eleven linked cluster members bring their own Indonesian
+    // narrations and eight bring English. Those must land in the linked
+    // section, not in the native sources card, or the card claims
+    // "INDONESIA (12 sources)" for a row that owns one.
+    final native = Hadith.fromJson({
+      'book': 'ahmad',
+      'hadith_number': '163',
+      'text_ar': 'حَدَّثَنَا سُفْيَانُ عَنْ يَحْيَى',
+      'text_id': 'Telah menceritakan kepada kami [Sufyan] dari [Yahya]',
+      'text_en': '',
+      'translations': {
+        'ar': [
+          {'source': 'lidwa', 'text': 'حَدَّثَنَا سُفْيَانُ عَنْ يَحْيَى'},
+        ],
+        'id': [
+          {'source': 'lidwa', 'text': 'Telah menceritakan kepada kami [Sufyan] dari [Yahya]'},
+        ],
+      },
+    }, bookIdFallback: 'ahmad');
+
+    final linked = Hadith.fromJson({
+      'book': 'bukhari',
+      'hadith_number': '52',
+      'text_ar': 'نص آخر',
+      'text_id': 'Narasi paralel lain',
+      'text_en': 'A parallel narration',
+      'translations': {
+        'id': [
+          {'source': 'lidwa', 'text': 'Narasi paralel lain'},
+        ],
+        'en': [
+          {'source': 'fawaz', 'text': 'A parallel narration'},
+        ],
+      },
+    }, bookIdFallback: 'bukhari');
+
+    final merged = native.copyWith();
+    expect(merged.nativeTranslationsFor('id').length, 1);
+    expect(merged.nativeTranslationsFor('en'), isEmpty);
+
+    // The merge seam tags every pooled row, so the native card stays at one
+    // and the linked section gets the rest.
+    final repo = fixtureRepo();
+    final out = await repo.completeFromLinkedSourcesForTest(merged, linked);
+    expect(out.nativeTranslationsFor('id').length, 1,
+        reason: 'linked Indonesian row leaked into the native card');
+    expect(out.linkedTranslationsFor('id').length, 1);
+    expect(out.nativeTranslationsFor('en'), isEmpty);
+    expect(out.linkedTranslationsFor('en').length, 1);
+    // The English field was empty, so it was filled from the linked row and
+    // the page must say where that text came from.
+    expect(out.textEnFrom, isNotEmpty);
+    // An owned field keeps its native provenance.
+    expect(out.textIdFrom, isEmpty);
+  });
+
   test('edition selector drops Arabic and anything the tabs already show', () {
     final h = Hadith.fromJson({
       'book': 'bukhari',
