@@ -28148,7 +28148,7 @@ Pt:function Pt(a,b){this.a=a
 this.b=b},
 aXH(a){var s,r=A.ar("\\s+",!0,!1,!1)
 r=B.c.b4(A.cA(a,r," "))
-s=A.ar("[\\p{P}\\p{S}\u064b-\u0652\u0670\u0640]",!0,!1,!0)
+s=A.ar("[\\p{P}\\p{S}\u064b-\u0652\u0670\u0640\u02b0-\u02ff]",!0,!1,!0)
 r=A.cA(r.toLowerCase(),s,"")
 s=A.ar("\\s+",!0,!1,!1)
 return B.c.b4(A.cA(r,s," "))},
@@ -97597,7 +97597,7 @@ k=B.c.b4(l==null?"":l)
 if(k.length===0)continue
 l=A.ar("\\s+",!0,!1,!1)
 l=B.c.b4(A.cA(k,l," "))
-j=A.ar("[\\p{P}\\p{S}\u064b-\u0652\u0670\u0640]",!0,!1,!0)
+j=A.ar("[\\p{P}\\p{S}\u064b-\u0652\u0670\u0640\u02b0-\u02ff]",!0,!1,!0)
 l=A.cA(l.toLowerCase(),j,"")
 j=A.ar("\\s+",!0,!1,!1)
 i=B.c.b4(A.cA(l,j," "))
