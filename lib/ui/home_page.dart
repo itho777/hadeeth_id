@@ -17,7 +17,10 @@ import 'settings_page.dart';
 import 'topic_detail_page.dart';
 
 class HomePage extends StatefulWidget {
-  const HomePage({super.key});
+  /// Test seam: pins the date line so a golden does not drift with the clock.
+  final DateTime? now;
+
+  const HomePage({super.key, this.now});
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -52,7 +55,7 @@ class _HomePageState extends State<HomePage> {
     final p = context.p;
     final state = context.watch<AppState>();
     final lang = state.lang;
-    final dates = todayDates(lang);
+    final dates = todayDates(lang, now: widget.now);
 
     return Scaffold(
       body: SafeArea(

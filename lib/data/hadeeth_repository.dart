@@ -1110,7 +1110,10 @@ class HadeethRepository {
     if (cached != null) return cached;
     Map<String, List<int>> out = const {};
     try {
-      final text = await rootBundle.loadString('assets/data/rawi_book_counts.json');
+      // cache: false — CachingAssetBundle keeps the *future*, and a load
+      // started in a fake-async test zone never completes, which then hangs
+      // every later load of the same asset.
+      final text = await rootBundle.loadString('assets/data/rawi_book_counts.json', cache: false);
       final decoded = jsonDecode(text);
       if (decoded is Map) {
         out = decoded.map((k, v) => MapEntry(k.toString(), (v as List).map((e) => e as int).toList()));
@@ -1131,7 +1134,7 @@ class HadeethRepository {
     if (cached != null) return cached;
     Map<String, dynamic> ov = const {};
     try {
-      final text = await rootBundle.loadString('assets/data/rawi_overrides.json');
+      final text = await rootBundle.loadString('assets/data/rawi_overrides.json', cache: false);
       final decoded = jsonDecode(text);
       if (decoded is Map) ov = decoded.cast<String, dynamic>();
     } catch (_) {

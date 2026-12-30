@@ -46,17 +46,19 @@ String formatWhen(DateTime dt, String lang) {
 
 /// Tabular Islamic (Umm al-Qura approximation) date — the home header shows the
 /// Hijri line next to the Gregorian one, same as the web landing page.
-({String hijri, String gregorian}) todayDates(String lang) {
-  final now = DateTime.now();
+/// [now] pins the clock for golden tests — the home header renders a live date,
+/// so an unpinned golden drifts every day.
+({String hijri, String gregorian}) todayDates(String lang, {DateTime? now}) {
+  final clock = now ?? DateTime.now();
   const gMonths = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const gMonthsId = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
   const gDays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
   const gDaysId = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
   final g = lang == 'id'
-      ? '${gDaysId[now.weekday - 1]}, ${now.day} ${gMonthsId[now.month - 1]} ${now.year}'
-      : '${gDays[now.weekday - 1]}, ${gMonths[now.month - 1]} ${now.day}, ${now.year}';
+      ? '${gDaysId[clock.weekday - 1]}, ${clock.day} ${gMonthsId[clock.month - 1]} ${clock.year}'
+      : '${gDays[clock.weekday - 1]}, ${gMonths[clock.month - 1]} ${clock.day}, ${clock.year}';
 
-  final jd = now.millisecondsSinceEpoch ~/ 86400000 + 2440588;
+  final jd = clock.millisecondsSinceEpoch ~/ 86400000 + 2440588;
   final l = jd - 1948440 + 10631;
   final n = (l - 1) ~/ 10631;
   final l2 = l - 10631 * n + 354;

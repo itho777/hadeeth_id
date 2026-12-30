@@ -62,7 +62,11 @@ void main() {
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/$name.png'));
   }
 
-  testWidgets('home', (t) => shot(t, 'home', const HomePage()));
+  // The header prints today's Hijri/Gregorian date, so pin the clock or the
+  // golden changes every day.
+  final pinned = DateTime(2026, 12, 30, 12);
+
+  testWidgets('home', (t) => shot(t, 'home', HomePage(now: pinned)));
   testWidgets('books', (t) => shot(t, 'books', const BooksPage()));
   testWidgets('topics', (t) => shot(t, 'topics', const TopicsPage()));
   testWidgets('search', (t) => shot(t, 'search', const SearchPage(initialQuery: 'niat')));
@@ -78,7 +82,7 @@ void main() {
   testWidgets('saved', (t) => shot(t, 'saved', const SavedPage()));
   testWidgets('chat', (t) => shot(t, 'chat', const ChatPage(seedOffset: 0)));
   testWidgets('hadith detail', (t) => shot(t, 'hadith_detail', const HadithDetailPage(bookId: 'bukhari', number: '1')));
-  testWidgets('home dark', (t) => shot(t, 'home_dark', const HomePage(), dark: true));
+  testWidgets('home dark', (t) => shot(t, 'home_dark', HomePage(now: pinned), dark: true));
   testWidgets('hadith detail dark', (t) => shot(t, 'hadith_detail_dark', const HadithDetailPage(bookId: 'bukhari', number: '1'), dark: true));
 
   // Sanad + narrator profile carry the longest labels in the app (a full
