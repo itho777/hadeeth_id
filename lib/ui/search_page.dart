@@ -249,27 +249,24 @@ class _SearchPageState extends State<SearchPage> {
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // The three tier chips and the collection filter share one
-                  // line, so the filter shrinks (ellipsis) rather than pushing
-                  // the row past the edge on a narrow phone.
-                  Expanded(
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          ChipButton(label: t('Keyword', 'Kata kunci', lang), selected: _mode == 'keyword', onTap: () => _setMode('keyword')),
-                          const SizedBox(width: 8),
-                          ChipButton(label: t('AI semantic', 'AI semantik', lang), selected: _mode == 'semantic', onTap: () => _setMode('semantic')),
-                          const SizedBox(width: 8),
-                          ChipButton(label: t('Offline', 'Luring', lang), selected: _mode == 'offline', onTap: () => _setMode('offline')),
-                        ],
-                      ),
-                    ),
+                  // The three tier chips get a row of their own and wrap. Sharing
+                  // one line with the collection filter clipped "Offline" off the
+                  // right edge on a 390 px phone.
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      ChipButton(label: t('Keyword', 'Kata kunci', lang), selected: _mode == 'keyword', onTap: () => _setMode('keyword')),
+                      ChipButton(label: t('AI semantic', 'AI semantik', lang), selected: _mode == 'semantic', onTap: () => _setMode('semantic')),
+                      ChipButton(label: t('Offline', 'Luring', lang), selected: _mode == 'offline', onTap: () => _setMode('offline')),
+                    ],
                   ),
-                  const SizedBox(width: 8),
-                  Flexible(
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
                     child: GestureDetector(
                       onTap: _pickBook,
                       child: Row(
@@ -277,13 +274,9 @@ class _SearchPageState extends State<SearchPage> {
                         children: [
                           Icon(Icons.tune_rounded, size: 15, color: p.textMuted),
                           const SizedBox(width: 5),
-                          Flexible(
-                            child: Text(
-                              _bookFilter == 'all' ? t('All collections', 'Semua kitab', lang) : _bookFilter,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: HText.labelSm.copyWith(color: p.textSecondary, fontSize: 10),
-                            ),
+                          Text(
+                            _bookFilter == 'all' ? t('All collections', 'Semua kitab', lang) : _bookFilter,
+                            style: HText.labelSm.copyWith(color: p.textSecondary, fontSize: 10),
                           ),
                         ],
                       ),

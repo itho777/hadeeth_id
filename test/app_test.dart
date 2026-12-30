@@ -288,6 +288,24 @@ void main() {
     expect(sufyan.nameAr, contains('سفيان'));
   });
 
+  test('narrator roster attaches the per-book split where the registry has one', () async {
+    final rawis = await fixtureRepo().rawis();
+    expect(rawis, isNotEmpty);
+
+    // The bundled asset ships the profile export's book_counts keyed by roster
+    // id, in Rawi.bookIds order.
+    final asset = jsonDecode(File('assets/data/rawi_book_counts.json').readAsStringSync())
+        as Map<String, dynamic>;
+    expect(asset, isNotEmpty);
+
+    final withBooks = rawis.where((r) => r.bookCounts != null).toList();
+    expect(withBooks, isNotEmpty, reason: 'no roster row got its book split');
+    final row = withBooks.first;
+    expect(row.bookCounts!.length, Rawi.bookIds.length);
+    // Every count is a number, and a narrator with counts has at least one book.
+    expect(row.bookCounts!.any((c) => c > 0), isTrue);
+  });
+
   test('keyword tier asks for strict matching and drops to frequency on no hits', () async {
     var seen = <String>[];
     final client = MockClient((req) async {

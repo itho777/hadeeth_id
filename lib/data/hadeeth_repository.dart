@@ -91,6 +91,7 @@ class HadeethRepository {
   List<Rawi>? _rawis;
   Map<String, Rawi>? _rawiById;
   Map<String, dynamic>? _rawiOverrides;
+  Map<String, List<int>>? _rawiBookCounts;
   final Map<String, Future<List<Map<String, dynamic>>>> _crossLinkCache = {};
   final Map<String, Future<Syarah?>> _syarahCache = {};
 
@@ -1087,14 +1088,38 @@ class HadeethRepository {
     // are dropped, corrected rows still list, and a row with no narration count
     // never appears. Keeping the three in step means the app shows the same
     // roster as the site instead of 386 extra rows nobody can open.
+    final books = await _loadRawiBookCounts();
     _rawis = rows
         .map(Rawi.fromJson)
         .where((r) => r.nameEn.isNotEmpty && r.counts > 0 && !_rawiHidden(ov, r.id))
         .map((r) => _applyRawiOverrides(ov, r))
+        .map((r) => r.withBookCounts(books[r.id]))
         .toList();
     _rawiById = {for (final r in _rawis!) r.id: r};
     onProgress?.call(1);
     return _rawis!;
+  }
+
+  /// `assets/data/rawi_book_counts.json` is the per-book narration split from
+  /// the CDN profile export (`book_counts`), keyed by roster id. The roster
+  /// row itself only carries the total, so this is what lets the narrator page
+  /// show the 9-book breakdown the web renders. Missing entries stay absent:
+  /// "unknown" is printed as a dash, never as zero narrations.
+  Future<Map<String, List<int>>> _loadRawiBookCounts() async {
+    final cached = _rawiBookCounts;
+    if (cached != null) return cached;
+    Map<String, List<int>> out = const {};
+    try {
+      final text = await rootBundle.loadString('assets/data/rawi_book_counts.json');
+      final decoded = jsonDecode(text);
+      if (decoded is Map) {
+        out = decoded.map((k, v) => MapEntry(k.toString(), (v as List).map((e) => e as int).toList()));
+      }
+    } catch (_) {
+      out = const {};
+    }
+    _rawiBookCounts = out;
+    return out;
   }
 
   /// `assets/data/rawi_overrides.json` is the web build's `js/rawi_overrides.js`
@@ -1177,6 +1202,7 @@ class HadeethRepository {
       roleId: r.roleId,
       grade: r.grade,
       counts: r.counts,
+      bookCounts: r.bookCounts,
     );
   }
 

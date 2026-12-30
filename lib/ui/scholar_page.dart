@@ -99,6 +99,14 @@ class ScholarPage extends StatelessWidget {
                       ],
                     ),
                   ),
+                  // Per-book split, from the bundled profile export. Rendered
+                  // only when the registry ships counts for this narrator: a
+                  // blank bar would read as zero narrations, which is a
+                  // different claim from "unknown".
+                  if (rawi.bookCounts != null) ...[
+                    const SizedBox(height: 16),
+                    _bookBreakdown(context, rawi, lang),
+                  ],
                   const SizedBox(height: 16),
                   CardSurface(
                     padding: const EdgeInsets.fromLTRB(16, 15, 16, 15),
@@ -137,6 +145,63 @@ class ScholarPage extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// Nine rows, one per collection: name, bar, count. The bar is scaled to the
+  /// largest book so the shape of the narrator's output is readable at a glance.
+  Widget _bookBreakdown(BuildContext context, Rawi rawi, String lang) {
+    final p = context.p;
+    final books = rawi.bookCounts!;
+    final maxCount = books.fold<int>(0, (m, c) => c > m ? c : m);
+    return CardSurface(
+      padding: const EdgeInsets.fromLTRB(16, 15, 16, 15),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SectionLabel(icon: Icons.bar_chart_rounded, text: t('BY COLLECTION', 'PER KITAB')),
+          const SizedBox(height: 12),
+          for (var i = 0; i < books.length && i < Rawi.bookIds.length; i++) ...[
+            Padding(
+              padding: const EdgeInsets.only(bottom: 9),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 84,
+                    child: Text(
+                      Rawi.bookLabels[Rawi.bookIds[i]] ?? Rawi.bookIds[i],
+                      style: HText.bodySm.copyWith(color: p.textSecondary, fontSize: 11.5),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(3),
+                      child: LinearProgressIndicator(
+                        value: maxCount > 0 ? books[i] / maxCount : 0,
+                        minHeight: 5,
+                        color: p.emerald,
+                        backgroundColor: p.surfaceHigh,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  SizedBox(
+                    width: 46,
+                    child: Text(
+                      formatNumber(books[i]),
+                      textAlign: TextAlign.right,
+                      style: HText.labelSm.copyWith(color: p.textPrimary, fontSize: 10.5),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

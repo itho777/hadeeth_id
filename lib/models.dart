@@ -522,7 +522,29 @@ class Rawi {
     required this.roleId,
     required this.grade,
     required this.counts,
+    this.bookCounts,
   });
+
+  /// Per-book narration split, in `Rawi.bookIds` order. Null when the registry
+  /// ships none for this narrator (the page prints a dash, never a zero).
+  final List<int>? bookCounts;
+
+  /// The nine collections `book_counts` keys, in the order the page renders.
+  static const bookIds = ['bukhari', 'muslim', 'abudaud', 'tirmidzi', 'nasai',
+      'ibnumajah', 'ahmad', 'malik', 'darimi'];
+
+  /// The same list as a display label, for the page.
+  static const bookLabels = {
+    'bukhari': 'Bukhari',
+    'muslim': 'Muslim',
+    'abudaud': 'Abu Dawud',
+    'tirmidzi': 'Tirmidhi',
+    'nasai': 'Nasai',
+    'ibnumajah': 'Ibn Majah',
+    'ahmad': 'Ahmad',
+    'malik': 'Malik',
+    'darimi': 'Darimi',
+  };
 
   final String id;
   final String nameAr;
@@ -574,6 +596,25 @@ class Rawi {
       counts: _asInt(j['counts']),
     );
   }
+
+  /// Copy with the per-book split attached (the roster row itself carries only
+  /// the total; the split comes from the bundled profile export).
+  Rawi withBookCounts(List<int>? books) => books == null
+      ? this
+      : Rawi(
+          id: id,
+          nameAr: nameAr,
+          nameEn: nameEn,
+          nameId: nameId,
+          kunyah: kunyah,
+          residence: residence,
+          deathAh: deathAh,
+          role: role,
+          roleId: roleId,
+          grade: grade,
+          counts: counts,
+          bookCounts: books,
+        );
 }
 
 /// Folding used to match a query against narrator names: lower-case, Arabic
