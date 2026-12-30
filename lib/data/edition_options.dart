@@ -8,7 +8,10 @@ String normaliseEditionText(String s) =>
 /// translations that differ only by a trailing comma are the same text, and
 /// listing both reads as two sources when there is one.
 String comparableEditionText(String s) => normaliseEditionText(s)
-    .replaceAll(RegExp(r'[\p{P}\p{S}ً-ْٰـ]', unicode: true), '')
+    // Punctuation, symbols, harakat, tatweel and the spacing-modifier
+    // letters used for transliteration (ʿ ʾ ʻ etc., category Lm) all vary
+    // between exports: "Narrated ʿUmar" vs "Narrated 'Umar" is one text.
+    .replaceAll(RegExp(r'[\p{P}\p{S}ً-ْٰـʰ-˿]', unicode: true), '')
     .replaceAll(RegExp(r'\s+'), ' ')
     .trim();
 
