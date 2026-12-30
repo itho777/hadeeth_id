@@ -1857,7 +1857,12 @@ async function loadHadithDetail() {
   langSelects.forEach((selectElem, idx) => {
       selectElem.style.display = 'block'; // Ensure it's unhidden
       selectElem.innerHTML = '';
-      translationOptions.forEach(opt => {
+      // Each dropdown shows only its own language. Both used to be filled
+      // with the whole option list, so the English select carried Indonesian
+      // translators and vice versa, and every translator appeared twice.
+      const want = idx === 0 ? 'English' : 'Indonesian';
+      const own = translationOptions.filter(opt => opt.lang === want);
+      (own.length ? own : translationOptions).forEach(opt => {
           const option = document.createElement('option');
           option.value = opt.id;
           option.innerText = opt.label;
