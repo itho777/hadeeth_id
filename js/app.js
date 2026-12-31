@@ -151,7 +151,7 @@ const UI_I18N = {
     chain_of_narrators: "Chain of Narration (Sanad)",
     full_sanad_graph: "View Full Interactive Sanad Graph →",
     role_sahabi: "Sahabi (Companion)",
-    footer_text: "© 2026 hadeeth.id - Digital Hadith Manuscript Preservation"
+    footer_text: "© 2026 hadeeth.id - Digital Hadith Manuscript Preservation · v2.0.0.1 beta"
   },
   id: {
     nav_books: "Kitab",
@@ -190,7 +190,7 @@ const UI_I18N = {
     chain_of_narrators: "Rantai Perawi (Sanad)",
     full_sanad_graph: "Lihat Grafik Interaktif Sanad Lengkap →",
     role_sahabi: "Sahabat",
-    footer_text: "© 2026 hadeeth.id - Pelestarian Manuskrip Hadits Digital"
+    footer_text: "© 2026 hadeeth.id - Pelestarian Manuskrip Hadits Digital · v2.0.0.1 beta"
   }
 };
 
@@ -1654,65 +1654,14 @@ async function loadHadithDetail() {
       });
   }
   
-  // Books with no edition files of their own still link to books that have
-  // them: 1,091 of Riyad's 1,896 rows reach a book with translations. Offer
-  // those, addressed at the member's own number, so the data is not wasted.
+  // STOP cross-book translation borrowing (Itho decision 2026-12-31).
+  // Matan similarity does NOT make two narrations the same hadith, so a
+  // cross-book "related hadith" translation is never offered as this row's
+  // translation panel option. It is shown only inside its own related entry
+  // (loadMatanLinksCard) under its own book+number identity. Legitimate
+  // classes for panel options: native text, same-book dataset twins
+  // (Lidwa/Fawaz numbering of this book), and explicit-source links.
   const coreEditionBooks = ['bukhari', 'muslim', 'abudawud', 'tirmidhi', 'nasai', 'ibnmajah', 'malik'];
-  if (!fawazEditions[bookId] && editionCatalog && editionCatalog.length) {
-    try {
-      const targets = await window.HadeethAPI.getUpdateLinks(bookId, hadithId);
-      // Edition files are keyed by FAWAZ numbering. An update_v8 target whose
-      // origin is `lidwa` carries a Lidwa number and must never index a Fawaz
-      // edition (Ahmad #8953 -> abudawud #3666 fetched a different hadith).
-      // Prefer the fawaz twin (fawaz_<book> + its own number); fall back to
-      // translating a lidwa-only target through links/<book>.ndjson.
-      const resolved = [];
-      for (const target of targets) {
-        const rawBook = String(target.book || '');
-        if (!rawBook) continue;
-        const baseBook = rawBook.replace(/^fawaz_/, '');
-        if (!coreEditionBooks.includes(baseBook)) continue;
-        resolved.push({
-          book: baseBook,
-          n: String(target.n),
-          fawaz: rawBook.startsWith('fawaz_') || target.origin === 'fawaz',
-          score: Number(target.score) || 0,
-        });
-      }
-      // fawaz twins first, then strongest score.
-      resolved.sort((a, b) => (b.fawaz - a.fawaz) || (b.score - a.score));
-      const seenLang = new Set();
-      const usedBooks = new Set();
-      for (const t of resolved) {
-        if (usedBooks.has(t.book)) continue;
-        let hid = t.n;
-        if (!t.fawaz) {
-          hid = await window.HadeethAPI.translateNumber(t.book, t.n, 'lidwa', 'fawaz').catch(() => null);
-          if (!hid) continue; // no verified numbering pair: do not guess
-        }
-        usedBooks.add(t.book);
-        for (const ed of editionCatalog) {
-          if (ed.book !== t.book) continue;
-          if (ed.lang === 'ara') continue;
-          if (seenLang.has(ed.lang)) continue;
-          seenLang.add(ed.lang);
-          const langName = ({ eng: 'English', ind: 'Indonesian', ben: 'Bengali', fra: 'French', rus: 'Russian', tam: 'Tamil', tur: 'Turkish', urd: 'Urdu' })[ed.lang] || ed.lang;
-          translationOptions.push({
-            id: `fawaz-${ed.lang}-${ed.book}`,
-            label: `${ed.lang.toUpperCase()} - Fawazahmed0 (via ${t.book} (Fawaz ed.) #${hid})`,
-            lang: langName,
-            source: 'fawaz',
-            hid: String(hid),
-            viaBook: t.book,
-            viaNumber: String(hid),
-            file: `${baseUrl}/editions/${ed.lang}-${ed.book}.ndjson`
-          });
-        }
-      }
-    } catch (err) {
-      console.warn('linked edition pool unavailable', err);
-    }
-  }
 
   // Inject Lidwa translation — only for books where Lidwa data is known to exist
   const lidwaBooks = ['bukhari', 'muslim', 'tirmidhi', 'abudawud', 'nasai', 'ibnmajah', 'malik', 'ahmad', 'darimi', 'riyad', 'nawawi', 'syafii'];
@@ -2179,7 +2128,13 @@ async function loadMatanLinksCard(bookId, hadithNumber) {
     return String(b).startsWith('fawaz_') ? `${name} (Fawaz ed.)` : name;
   };
   // confidence is a measured matn score, not a verdict. Say exactly that.
-  const confLabel = (c) => {
+  // Label follows the measured score, so "100%" can never read "needs review"
+  // and a weak edge can never read "high match".
+  const confLabel = (c, score) => {
+    const s = Number(score) || 0;
+    if (s >= 0.8) return isId ? 'matan sangat mirip' : 'very similar matn';
+    if (s >= 0.3) return isId ? 'matan mirip' : 'similar matn';
+    if (s > 0) return isId ? 'kemiripan rendah' : 'low similarity';
     if (c === 'confirmed') return isId ? 'cocok tinggi' : 'high match';
     if (c === 'probable') return isId ? 'cocok sedang' : 'medium match';
     if (c === 'review') return isId ? 'perlu ditinjau' : 'needs review';
@@ -2187,7 +2142,7 @@ async function loadMatanLinksCard(bookId, hadithNumber) {
   };
   const optionLabel = (l) => {
     const pct = l.score > 0 ? ` ${Math.round(l.score * 100)}%` : '';
-    return `${bookLabel(l.book)} #${l.number} · ${confLabel(l.confidence)}${pct}`;
+    return `${bookLabel(l.book)} #${l.number} · ${confLabel(l.confidence, l.score)}${pct}`;
   };
 
   // Merge native/Fawaz twins: a cluster often names the same parallel twice,
@@ -2224,12 +2179,12 @@ async function loadMatanLinksCard(bookId, hadithNumber) {
     return `#${l.lidwaNumber || l.fawazNumber}`;
   };
   select.innerHTML = links2
-    .map((l, i) => `<option value="${i}">${escapeHtml(`${bookLabel(l.book)} ${numLabel(l)} · ${confLabel(l.confidence)}${l.score > 0 ? ` ${Math.round(l.score * 100)}%` : ''}`)}</option>`)
+    .map((l, i) => `<option value="${i}">${escapeHtml(`${bookLabel(l.book)} ${numLabel(l)} · ${confLabel(l.confidence, l.score)}${l.score > 0 ? ` ${Math.round(l.score * 100)}%` : ''}`)}</option>`)
     .join('');
   card.style.display = 'flex';
   note.innerHTML = isId
-    ? 'Teks dari kitab lain yang matn Arab-nya mirip secara terukur. Label cocok adalah skor kemiripan teks, bukan keputusan ulama bahwa hadisnya sama. Periksa redaksinya sebelum mengutip.'
-    : 'Text from another book whose Arabic matn matched by measurement. The match label is a text-similarity score, not a scholar\'s ruling that the hadiths are the same. Check the wording before quoting.';
+    ? 'Hadis lain di kitab berbeda yang matn Arab-nya mirip secara terukur. Kemiripan matan bukan berarti hadisnya sama — hanya penunjuk takhrij. Setiap entri tampil dengan kitab dan nomornya sendiri; terjemahannya dibaca di halaman hadis itu.'
+    : 'Other narrations in different books whose Arabic matn is measurably similar. A similar matn does not mean the same hadith — it is a takhrij pointer. Each entry keeps its own book and number; read its translation on its own page.';
 
   const show = async (i) => {
     const link = links2[i];
