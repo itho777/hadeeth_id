@@ -736,11 +736,9 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
     // The dropdown's contents are not the native row's: they are other
     // editions fetched under other numbers. Label the section so a reader
     // never mistakes them for this hadith's own translation.
+    // Linked text identical to the native one stays visible (Itho decision
+    // 2026-12-31: accuracy control — cross-check native vs linked).
     final shown = selected?.text.trim() ?? '';
-    if (shown.isNotEmpty &&
-        (shown == h.textId.trim() || shown == h.textEn.trim())) {
-      selected = null;
-    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

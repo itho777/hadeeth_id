@@ -346,7 +346,12 @@ class HadeethRepository {
           final text = (entry['text'] ?? '').trim();
           if (text.isEmpty) continue;
           final bucket = pooled[lang] ?? const <Map<String, String>>[];
-          if (bucket.any((e) => (e['text'] ?? '').trim() == text)) continue;
+          // Itho decision 2026-12-31: a linked text identical to the native one
+          // stays visible as an accuracy-control layer (user can cross-check
+          // native vs linked). Dedupe only against another LINKED copy.
+          if (bucket.any((e) =>
+              e['origin'] == 'linked' &&
+              (e['text'] ?? '').trim() == text)) continue;
           pooled[lang] = [
             ...bucket,
             {
@@ -379,7 +384,10 @@ class HadeethRepository {
     var changed = false;
     for (final entry in found.entries) {
       final list = otherTexts[entry.key] ?? const <Map<String, String>>[];
-      if (list.any((e) => e["text"] == entry.value)) continue;
+      // Keep a linked edition visible even when its text equals the native one
+      // (accuracy control); dedupe only against another linked copy.
+      if (list.any((e) =>
+          e["origin"] == "linked" && e["text"] == entry.value)) continue;
       otherTexts[entry.key] = [
         ...list,
         {
