@@ -151,7 +151,7 @@ const UI_I18N = {
     chain_of_narrators: "Chain of Narration (Sanad)",
     full_sanad_graph: "View Full Interactive Sanad Graph →",
     role_sahabi: "Sahabi (Companion)",
-    footer_text: "© 2026 hadeeth.id - Digital Hadith Manuscript Preservation · v2.0.0.1 beta"
+    footer_text: "© 2026 hadeeth.id - Digital Hadith Manuscript Preservation · v2.0.0.2 beta"
   },
   id: {
     nav_books: "Kitab",
@@ -190,7 +190,7 @@ const UI_I18N = {
     chain_of_narrators: "Rantai Perawi (Sanad)",
     full_sanad_graph: "Lihat Grafik Interaktif Sanad Lengkap →",
     role_sahabi: "Sahabat",
-    footer_text: "© 2026 hadeeth.id - Pelestarian Manuskrip Hadits Digital · v2.0.0.1 beta"
+    footer_text: "© 2026 hadeeth.id - Pelestarian Manuskrip Hadits Digital · v2.0.0.2 beta"
   }
 };
 
@@ -1840,7 +1840,31 @@ async function loadHadithDetail() {
       // translators and vice versa, and every translator appeared twice.
       const want = idx === 0 ? 'English' : 'Indonesian';
       const own = translationOptions.filter(opt => opt.lang === want);
-      (own.length ? own : translationOptions).forEach(opt => {
+      const siteIsId0 = window.LangSystem ? window.LangSystem.isIdMode() : true;
+      const emptyText = idx === 0
+        ? (siteIsId0 ? 'English tidak tersedia untuk hadis ini' : 'No English translation for this hadith')
+        : (siteIsId0 ? 'Terjemahan Indonesia tidak tersedia' : 'No Indonesian translation for this hadith');
+      if (!own.length) {
+        // Never borrow the other language's option into this panel: a panel
+        // with no native text says so honestly instead of repeating the
+        // neighbour's dropdown (Ahmad #8953 showed ID-Lidwa twice).
+        selectElem.innerHTML = '';
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.innerText = emptyText;
+        opt.className = "bg-white dark:bg-[#1e293b] text-gray-900 dark:text-white";
+        selectElem.appendChild(opt);
+        selectElem.disabled = true;
+        const spanTitle = selectElem.parentElement.querySelector('span');
+        if (spanTitle) spanTitle.innerText = idx === 0 ? 'English Translation' : 'Bahasa Indonesia';
+        const box = container.querySelector(idx === 0 ? '[data-english-text]' : '[data-indonesian-text]');
+        if (box) box.innerHTML = `<span class="text-xs text-outline dark:text-gray-500 italic">${emptyText}</span>`;
+        return;
+      }
+      selectElem.style.display = 'block'; // Ensure it's unhidden
+      selectElem.disabled = false;
+      selectElem.innerHTML = '';
+      own.forEach(opt => {
           const option = document.createElement('option');
           option.value = opt.id;
           option.innerText = opt.label;
@@ -1853,8 +1877,7 @@ async function loadHadithDetail() {
       // language (ID) when the panel language has no native option.
       const siteIsId = window.LangSystem ? window.LangSystem.isIdMode() : true;
       if (idx === 0) {
-         const defaultEn = own.find(o => o.source === 'fawaz' || o.source === 'ab') || own[0]
-           || (siteIsId ? translationOptions.find(o => o.id === 'lidwa-id') : null);
+         const defaultEn = own.find(o => o.source === 'fawaz' || o.source === 'ab') || own[0];
          if (defaultEn) selectElem.value = defaultEn.id;
       } else {
          const defaultId = translationOptions.find(o => o.id === 'mjna-id') || translationOptions.find(o => o.id === 'lidwa-id') || own[0] || translationOptions[0];
@@ -1935,6 +1958,7 @@ async function loadHadithDetail() {
   // Probe each option and remove from dropdown if translation is not available
   (async () => {
     for (const selectElem of Array.from(langSelects)) {
+      if (selectElem.disabled) continue; // empty panel: nothing to probe
       const toRemove = [];
       for (const opt of translationOptions) {
         const optElem = selectElem.querySelector(`option[value="${opt.id}"]`);
