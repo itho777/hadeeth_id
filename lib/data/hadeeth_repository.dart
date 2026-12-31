@@ -141,25 +141,6 @@ class HadeethRepository {
     return list;
   }
 
-  Future<List<Map<String, dynamic>>> _crossLinks(String bookId) async {
-    if (_crossLinkCache.containsKey(bookId)) {
-      return _crossLinkCache[bookId]!;
-    }
-    final rows = await remote.fetchNdjson('links/cross_links.ndjson');
-    final row = rows.where((r) => '${r['k'] ?? ''}' == bookId).firstOrNull;
-    final value = row?['v'];
-    final links = value is! Map
-        ? <Map<String, dynamic>>[]
-        : value.entries.map((entry) => <String, dynamic>{
-            'number': '${entry.key}',
-            'refs': (entry.value is List ? entry.value as List : [entry.value])
-                .map((ref) => '$ref')
-                .toList(),
-          }).toList();
-    _crossLinkCache[bookId] = Future.value(links);
-    return links;
-  }
-
   /// Complete missing metadata from Muse matan-map-v5 exact clusters.
   ///
   /// The map at `links/matan_map_v5_exact.ndjson` has one row per book, `v` =
@@ -188,89 +169,28 @@ class HadeethRepository {
     }
   }
 
-  static const int _maxClusterMembers = 12;
-
   Future<Hadith> _completeLocked(
     Hadith native, {
     bool withEditions = false,
   }) async {
-    final needsMeta = native.rawis.isEmpty ||
-        native.grade.isEmpty ||
-        native.gradings.isEmpty;
     final needsText = native.textEn.length < 40 || native.textId.length < 40;
     final needsEditions = !const {"urd", "ben", "tam", "rus", "fra", "tur"}
         .any(native.availableLanguages.contains);
 
     var merged = native;
 
-    if (needsMeta || needsText) {
-      final linkedRows = <Hadith>[];
-      // Confidence of the link that named each target, keyed book|number, so a
-      // pooled translation can say how sure the link is instead of looking
-      // native. Targets with no score stay absent and render as unscored.
-      final targetMeta = <String, Map<String, String>>{};
-      // Two feeds, one target list: the matan cluster (text-verified) and the
-      // v6 Update package (origin-tagged). Dedupe before fetching so a target
-      // costs one read no matter how many feeds named it.
-      final seen = <String>{};
-      final targets = <Map<String, String>>[];
-      for (final member in await _matanMembersFor(native.bookId, native.number)) {
-        targets.add({
-          "book": '${member["book"] ?? ""}',
-          "n": '${member["n"] ?? ""}',
-        });
-      }
-      for (final target in await _updateTargetsFor(native.bookId, native.number)) {
-        targets.add(target);
-        final key = '${target["book"] ?? ""}|${target["n"] ?? ""}';
-        final confidence = target["confidence"] ?? "";
-        if (confidence.isNotEmpty) {
-          targetMeta[key] = {
-            "confidence": confidence,
-            "score": target["score"] ?? "",
-            "origin": target["origin"] ?? "",
-          };
-        }
-      }
-      for (final target in targets) {
-        if (linkedRows.length >= _maxClusterMembers) break;
-        final book = target["book"] ?? "";
-        final number = target["n"] ?? "";
-        if (book.isEmpty || number.isEmpty) continue;
-        if (book == native.bookId && number == native.number) continue;
-        // fawaz_* is the same collection in another edition, never a metadata
-        // source for this row.
-        if (book.startsWith("fawaz_")) continue;
-        if (!seen.add("$book|$number")) continue;
-        final row = await _rawHadith(book, number);
-        if (row == null || row.bookId != book || row.number != number) continue;
-        linkedRows.add(row);
-      }
-
-      merged = _mergeLinkedCandidates(native, linkedRows);
-      if (linkedRows.isEmpty) {
-        merged = _mergeLinkedCandidates(native, await _crossLinkedCandidates(native));
-      }
-      // Pool the translations the linked rows bring with them. Fawaz carries
-      // languages the native row may never have (Riyad has none of its own
-      // edition files; 1,091 of its rows link to books that do). Dropped when
-      // identical to what the page already shows.
-      merged = _poolLinkedTranslations(merged, linkedRows, targetMeta);
-    }
-
+    // STOP cross-book translation borrowing (Itho decision 2026-12-31).
+    // Matan similarity does NOT make two narrations the same hadith, so a
+    // cross-book "related hadith" is never a translation source for this row.
+    // Only the row's own book (native text + same-book dataset twins + own
+    // edition files) feeds the translation panels. Related cross-book rows are
+    // shown as their own entries with their own book+number identity.
     if (withEditions && (needsEditions || needsText)) {
       merged = await _withEditions(merged);
     }
 
     if (identical(merged, native) || merged == native) return native;
-    const note = "Missing fields were filled from cross-book members of the same "
-        "Arabic matan cluster (matan-map-v6).";
-    const noteId = "Data yang kosong dilengkapi dari anggota lintas-kitab dalam "
-        "klaster matan Arab yang sama (matan-map-v6).";
-    return merged.copyWith(
-      sourceNote: merged.sourceNote.isEmpty ? note : merged.sourceNote,
-      sourceNoteId: merged.sourceNoteId.isEmpty ? noteId : merged.sourceNoteId,
-    );
+    return merged;
   }
 
   /// Attach language editions belonging to this row's own book+number.
@@ -319,59 +239,6 @@ class HadeethRepository {
     return _attachEditions(row, found, foundNumbers);
   }
 
-  /// Pull each linked row's translations into this row's pool, tagged with the
-  /// book they came from, so "linked data" is not limited to what one dataset
-  /// ships. Only languages the native row lacks (or texts that differ) are kept;
-  /// identical texts are not duplicated under a second label.
-  ///
-  /// [targetMeta] carries the measured confidence of the link that named each
-  /// member, keyed `book|number`. It rides along with the pooled text so the UI
-  /// can show a reader how strong the link is; a member with no entry is
-  /// pooled as unscored, never as confident.
-  Hadith _poolLinkedTranslations(
-    Hadith row,
-    List<Hadith> linkedRows, [
-    Map<String, Map<String, String>> targetMeta = const {},
-  ]) {
-    if (linkedRows.isEmpty) return row;
-    final pooled = <String, List<Map<String, String>>>{
-      for (final e in row.otherTexts.entries)
-        e.key: List<Map<String, String>>.from(e.value),
-    };
-    var changed = false;
-    for (final linked in linkedRows) {
-      final meta = targetMeta['${linked.bookId}|${linked.number}'] ?? const {};
-      linked.otherTexts.forEach((lang, list) {
-        for (final entry in list) {
-          final text = (entry['text'] ?? '').trim();
-          if (text.isEmpty) continue;
-          final bucket = pooled[lang] ?? const <Map<String, String>>[];
-          // Itho decision 2026-12-31: a linked text identical to the native one
-          // stays visible as an accuracy-control layer (user can cross-check
-          // native vs linked). Dedupe only against another LINKED copy.
-          if (bucket.any((e) =>
-              e['origin'] == 'linked' &&
-              (e['text'] ?? '').trim() == text)) continue;
-          pooled[lang] = [
-            ...bucket,
-            {
-              "source": 'cluster:${linked.bookId}',
-              "text": text,
-              "edition": "fawazahmed0",
-              "origin": "linked",
-              "via": '${linked.bookId}:${linked.number}',
-              "confidence": meta["confidence"] ?? "",
-              "score": meta["score"] ?? "",
-            },
-          ];
-          changed = true;
-        }
-      });
-    }
-    if (!changed) return row;
-    return row.copyWith(otherTexts: pooled);
-  }
-
   Hadith _attachEditions(
     Hadith row,
     Map<String, String> found, [
@@ -409,6 +276,47 @@ class HadeethRepository {
 
   /// Cross-book targets for one hadith from the v6 Update links package.
   ///
+  /// Cross-book related hadiths (similar matn), shown as their OWN entries.
+  ///
+  /// Itho decision 2026-12-31: matan similarity is not identity, so these are
+  /// "Hadis Terkait (matan serupa)" — never a translation source for this row.
+  /// Each entry carries its own book+number so the reader opens its own page.
+  /// Native/Fawaz twins of the same parallel are merged into one entry.
+  Future<List<Map<String, String>>> relatedFor(
+    String bookId,
+    String number,
+  ) async {
+    final targets = await _updateTargetsFor(bookId, number);
+    final merged = <String, Map<String, String>>{};
+    for (final t in targets) {
+      final raw = t["book"] ?? "";
+      if (raw.isEmpty) continue;
+      final base = raw.startsWith("fawaz_") ? raw.substring(6) : raw;
+      final isFawaz = raw.startsWith("fawaz_") || (t["origin"] ?? "") == "fawaz";
+      final key = "$base|${t["score"] ?? ""}";
+      final entry = merged.putIfAbsent(
+        key,
+        () => <String, String>{
+          "book": base,
+          "confidence": t["confidence"] ?? "",
+          "score": t["score"] ?? "",
+        },
+      );
+      if (isFawaz) {
+        entry["fawazNumber"] = t["n"] ?? "";
+      } else {
+        entry["lidwaNumber"] = t["n"] ?? "";
+      }
+    }
+    final out = merged.values.toList()
+      ..sort((a, b) {
+        final sa = double.tryParse(a["score"] ?? "") ?? 0;
+        final sb = double.tryParse(b["score"] ?? "") ?? 0;
+        return sb.compareTo(sa);
+      });
+    return out;
+  }
+
   /// Served indexed like every other feed, so a lookup is one small Range read
   /// rather than a per-book download. Rows carry the target's origin because
   /// the same number exists in more than one edition.
@@ -466,57 +374,6 @@ class HadeethRepository {
     final future = remote
         .fetchNdjson("links/update_v8/${bookId}_index.ndjson")
         .catchError((_) => <Map<String, dynamic>>[]);
-    _crossLinkCache[key] = future;
-    return future;
-  }
-
-  /// Members of the matan-map-v6 cluster that holds (bookId, number).
-  ///
-  /// The map is served indexed so nothing is downloaded whole:
-  ///   `links/matan_v6/{book}_index.ndjson` = one {n, s, e} row per hadith
-  ///   `links/matan_v6/{book}.ndjson` = the body, read only by Range
-  /// A miss is cached so a book with no clusters is asked only once.
-  Future<List<Map<String, dynamic>>> _matanMembersFor(
-    String bookId,
-    String number,
-  ) async {
-    final index = await _matanIndexFor(bookId);
-    Map<String, dynamic>? entry;
-    for (final row in index) {
-      if ('${row["n"] ?? ""}' == number) {
-        entry = row;
-        break;
-      }
-    }
-    if (entry == null) return const [];
-    final start = (entry["s"] as num?)?.toInt();
-    final end = (entry["e"] as num?)?.toInt();
-    if (start == null || end == null || end < start) return const [];
-    final text = await remote.fetchRange(
-      "links/matan_v6/$bookId.ndjson",
-      start,
-      end,
-    );
-    final rows = parseNdjson(text).whereType<Map>().toList();
-    if (rows.isEmpty) return const [];
-    final members = rows.first["m"];
-    if (members is! List) return const [];
-    return members
-        .whereType<List>()
-        .where((pair) => pair.length >= 2)
-        .map((pair) => <String, dynamic>{
-              "book": '${pair[0]}',
-              "n": '${pair[1]}',
-            })
-        .toList();
-  }
-
-  /// Byte-range index for one book's v6 clusters, cached after first read.
-  Future<List<Map<String, dynamic>>> _matanIndexFor(String bookId) async {
-    final key = "matan_v6_index_$bookId";
-    final cached = _crossLinkCache[key];
-    if (cached != null) return cached;
-    final future = remote.fetchNdjson("links/matan_v6/${bookId}_index.ndjson");
     _crossLinkCache[key] = future;
     return future;
   }
@@ -751,39 +608,17 @@ class HadeethRepository {
   static final RegExp _arabicMarks = RegExp(r'[\u0617-\u061A\u064B-\u0652\u0670\u06D6-\u06ED\u0640]');
   static final RegExp _arabicNonLetters = RegExp(r'[^\u0621-\u064A\s]');
 
-  Future<List<Hadith>> _crossLinkedCandidates(Hadith native) async {
-    final crossRows = await _crossLinks(native.bookId);
-    final link = crossRows.where((r) => r["number"] == native.number).firstOrNull;
-    final refs = link?["refs"] as List<String>? ?? const <String>[];
-    if (refs.isEmpty) return const [];
-
-    // Refs use source-book native numbering; only accept an exact row match.
-    final candidates = <Hadith>[];
-    for (final ref in refs) {
-      final colon = ref.indexOf(":");
-      if (colon <= 0 || colon == ref.length - 1) continue;
-      final sourceBook = ref.substring(0, colon);
-      final sourceNumber = ref.substring(colon + 1);
-      final candidate = await _rawHadith(sourceBook, sourceNumber);
-      if (candidate == null || candidate.number != sourceNumber) continue;
-      candidates.add(candidate);
-    }
-    candidates.sort((a, b) {
-      final aScore = (a.rawis.isNotEmpty ? 4 : 0) +
-          (a.gradings.isNotEmpty ? 2 : 0) +
-          (a.grade.isNotEmpty ? 1 : 0);
-      final bScore = (b.rawis.isNotEmpty ? 4 : 0) +
-          (b.gradings.isNotEmpty ? 2 : 0) +
-          (b.grade.isNotEmpty ? 1 : 0);
-      return bScore.compareTo(aScore);
-    });
-    return candidates;
-  }
-
   final Map<String, Map<String, String>> _editionCache = {};
   final Set<String> _completing = {};
 
   Hadith _mergeLinkedCandidates(Hadith native, List<Hadith> candidates) {
+    // Only same-book dataset twins (Lidwa/Fawaz numbering of the same
+    // collection) may feed a row's own fields. A cross-book "related hadith"
+    // is shown under its own book+number, never merged into this row's
+    // translation (Itho decision 2026-12-31).
+    candidates = candidates
+        .where((c) => c.bookId == native.bookId)
+        .toList();
     if (candidates.isEmpty) return native;
     var textEn = native.textEn;
     var textId = native.textId;
@@ -908,7 +743,9 @@ class HadeethRepository {
       for (final entry in merged.otherTexts.entries)
         entry.key: List<Map<String, String>>.from(entry.value),
     };
-    for (final row in linked) {
+    // Only same-book dataset twins may add editions; a cross-book related row
+    // is shown under its own book+number (Itho decision 2026-12-31).
+    for (final row in linked.where((r) => r.bookId == native.bookId)) {
       for (final language in const ["eng", "fra", "tur"]) {
         final raw = await fetch("editions/$language-${row.bookId}.ndjson");
         if (raw == null) continue;

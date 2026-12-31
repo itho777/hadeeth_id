@@ -145,10 +145,9 @@ class EditionOption {
 /// the ID/EN tab body is skipped because it would be a second copy of the same
 /// words under a different label.
 List<EditionOption> editionOptions(Hadith h) {
-  final shown = <String>{
-    comparableEditionText(h.textId),
-    comparableEditionText(h.textEn),
-  }..remove('');
+  // Itho decision 2026-12-31: a linked edition identical to the native text
+  // stays visible as an accuracy-control layer (cross-check native vs linked).
+  // Dedupe only among the linked copies themselves.
   final seen = <String>{};
   final out = <EditionOption>[];
   h.otherTexts.forEach((langKey, list) {
@@ -158,7 +157,7 @@ List<EditionOption> editionOptions(Hadith h) {
       final text = (ed['text'] ?? '').trim();
       if (text.isEmpty) continue;
       final normalised = comparableEditionText(text);
-      if (shown.contains(normalised) || !seen.add('$lang|$normalised')) continue;
+      if (!seen.add('$lang|$normalised')) continue;
       out.add(EditionOption(
         lang: lang,
         source: (ed['source'] ?? '').trim(),

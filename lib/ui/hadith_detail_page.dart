@@ -51,6 +51,7 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
   String _numbering = 'lidwa';
   AlternateNumbering? _alternate;
   bool _numberingBusy = false;
+  List<Map<String, String>> _related = const [];
 
   @override
   void initState() {
@@ -63,6 +64,7 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
       _loading = true;
       _error = null;
       _editionKey = null;
+      _related = const [];
     });
     final repo = context.read<HadeethRepository>();
     final state = context.read<AppState>();
@@ -90,8 +92,12 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
       }
       final neighbours = await repo.neighbours(widget.bookId, h.number);
       final syarah = await repo.getSyarah(widget.bookId, h.number);
+      final related = await repo
+          .relatedFor(widget.bookId, h.number)
+          .catchError((_) => <Map<String, String>>[]);
       if (!mounted) return;
       setState(() {
+        _related = related;
         _hadith = syarah != null ? h.copyWith(syarah: syarah) : h;
         _bookTitle =
             widget.bookTitle ?? book?.title(state.lang) ?? widget.bookId;
@@ -133,7 +139,6 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
     if (_numberingBusy) return;
     final h = _hadith;
     if (h == null) return;
-    final repo = context.read<HadeethRepository>();
     final state = context.read<AppState>();
 
     if (target == 'lidwa') {
@@ -268,6 +273,8 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
                         _sanadCard(context, _hadith!, state, lang),
                         const SizedBox(height: 18),
                         _gradingsCard(context, _hadith!, lang),
+                        const SizedBox(height: 18),
+                        _relatedCard(context, lang),
                         const SizedBox(height: 18),
                         _actionsCard(context, _hadith!, lang),
                         const SizedBox(height: 18),
@@ -738,7 +745,6 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
     // never mistakes them for this hadith's own translation.
     // Linked text identical to the native one stays visible (Itho decision
     // 2026-12-31: accuracy control — cross-check native vs linked).
-    final shown = selected?.text.trim() ?? '';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -747,7 +753,7 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
             Icon(Icons.translate_rounded, size: 15, color: p.textMuted),
             const SizedBox(width: 6),
             Text(
-              '${t('Linked data', 'Data tertaut', lang)} (${options.length})',
+              '${t('Same-book editions', 'Edisi kitab yang sama', lang)} (${options.length})',
               style: HText.bodySm.copyWith(
                 color: p.textPrimary,
                 fontWeight: FontWeight.w600,
@@ -854,8 +860,8 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
     final p = context.p;
     final key = option.confidenceKey;
     final label = switch (key) {
-      'high' => t('Link: high match', 'Tautan: cocok tinggi', lang),
-      'medium' => t('Link: medium match', 'Tautan: cocok sedang', lang),
+      'high' => t('matn very similar', 'matan sangat mirip', lang),
+      'medium' => t('matn similar', 'matan mirip', lang),
       'review' => t('Link: needs review', 'Tautan: perlu ditinjau', lang),
       _ => t('Link: unscored', 'Tautan: belum dinilai', lang),
     };
@@ -1309,6 +1315,93 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// Cross-book related hadiths (similar matn). Shown as their own entries —
+  /// never a translation source for this row (Itho decision 2026-12-31).
+  Widget _relatedCard(BuildContext context, String lang) {
+    if (_related.isEmpty) return const SizedBox.shrink();
+    final p = context.p;
+    String label(Map<String, String> r) {
+      final n = (r['lidwaNumber'] ?? '').isNotEmpty
+          ? r['lidwaNumber']!
+          : (r['fawazNumber'] ?? '');
+      final s = double.tryParse(r['score'] ?? '') ?? 0;
+      final pct = s > 0 ? ' · ${(s * 100).round()}%' : '';
+      return '${r['book']} #$n$pct';
+    }
+
+    String conf(double s) {
+      if (s >= 0.8) return t('very similar matn', 'matan sangat mirip', lang);
+      if (s >= 0.3) return t('similar matn', 'matan mirip', lang);
+      return t('low similarity', 'kemiripan rendah', lang);
+    }
+
+    return CardSurface(
+      padding: const EdgeInsets.fromLTRB(16, 15, 16, 13),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.hub_outlined, size: 14, color: p.gold),
+              const SizedBox(width: 6),
+              Text(
+                t('RELATED HADITHS (SIMILAR MATN)',
+                    'HADIS TERKAIT (MATAN SERUPA)', lang),
+                style: HText.labelSm.copyWith(color: p.gold, fontSize: 9),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            t(
+              'Similar matn does not mean the same hadith. Each entry keeps its own book and number; open it to read its own text.',
+              'Kemiripan matan bukan berarti hadisnya sama. Setiap entri tampil dengan kitab dan nomornya sendiri; buka untuk membaca teksnya.',
+              lang,
+            ),
+            style: HText.bodySm.copyWith(color: p.textMuted, height: 1.4),
+          ),
+          const SizedBox(height: 10),
+          for (final r in _related)
+            InkWell(
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => HadithDetailPage(
+                    bookId: r['book']!,
+                    number: (r['lidwaNumber'] ?? '').isNotEmpty
+                        ? r['lidwaNumber']!
+                        : r['fawazNumber']!,
+                  ),
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        label(r),
+                        style: HText.bodySm.copyWith(color: p.textPrimary),
+                      ),
+                    ),
+                    Text(
+                      conf(double.tryParse(r['score'] ?? '') ?? 0),
+                      style: HText.labelSm.copyWith(
+                        fontSize: 9,
+                        color: p.textMuted,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Icon(Icons.chevron_right_rounded,
+                        size: 16, color: p.textMuted),
+                  ],
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

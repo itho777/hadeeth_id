@@ -511,18 +511,23 @@ void main() {
         native,
         linked,
       );
-      expect(hydrated.textEn, 'English from confirmed source');
-      expect(hydrated.rawis, hasLength(2));
-      expect(hydrated.grade, 'Shahih');
-      expect(hydrated.gradings.single.sourceLabel, 'Lidwa / Irsyad');
-      expect(hydrated.sourceNote, contains('Sahih al-Bukhari #51'));
-      expect(hydrated.sourceNoteId, contains('Sahih al-Bukhari #51'));
+      // Itho decision 2026-12-31: similar matn is not identity. A cross-book
+      // related row never fills this row's translation panel.
+      expect(hydrated.textEn, isEmpty);
+      expect(hydrated.textId, isEmpty);
+      expect(hydrated.rawis, isEmpty);
+      expect(hydrated.gradings, isEmpty);
+      expect(hydrated.otherTexts['fra'], isNull);
+      expect(hydrated.sourceNote, isEmpty);
     },
   );
 
   test(
-    'nawawi 9 hydrates sanad, translations, and editions from verified Lidwa-linked collection rows',
+    'nawawi 9 stays native-only: a cross-book related row is not a translation source',
     () async {
+      // Itho decision 2026-12-31: similar matn is not identity. Bukhari #6926
+      // is a related hadith shown under its own identity, never merged into
+      // nawawi #9's panels.
       final repo = _NawawiLinkedRepositoryFixture();
       final native = await repo.getHadith('nawawi', '9');
       expect(native, isNotNull);
@@ -533,13 +538,11 @@ void main() {
         [linked!],
         read: _NawawiLinkedRepositoryFixture.fixtureRead,
       );
-      expect(hydrated.rawis, hasLength(5));
-      expect(hydrated.grade, 'Shahih');
-      expect(hydrated.textEn, contains('On the authority of Abu Hurayrah'));
-      expect(hydrated.textId, contains('Dari Abu Hurairah'));
-      expect(hydrated.availableLanguages, contains('fra'));
-      expect(hydrated.otherTexts['fra']!.single['text'], contains('Rapporté'));
-      expect(hydrated.sourceNote, contains('Sahih al-Bukhari #6926'));
+      expect(hydrated.rawis, native.rawis);
+      expect(hydrated.textEn, native.textEn);
+      expect(hydrated.textId, native.textId);
+      expect(hydrated.otherTexts['fra'], isNull);
+      expect(hydrated.sourceNote, isEmpty);
     },
   );
 
@@ -935,11 +938,9 @@ void main() {
   });
 
   test('linked translations never count as native (Ahmad #163 shape)', () async {
-    // Real shape of Musnad Ahmad #163: the row owns one Indonesian translation
-    // and no English; eleven linked cluster members bring their own Indonesian
-    // narrations and eight bring English. Those must land in the linked
-    // section, not in the native sources card, or the card claims
-    // "INDONESIA (12 sources)" for a row that owns one.
+    // Itho decision 2026-12-31: a cross-book linked row (bukhari #52) is a
+    // related hadith, never a translation source for ahmad #163. The merge
+    // seam must drop it entirely, so the panels stay native-only.
     final native = Hadith.fromJson({
       'book': 'ahmad',
       'hadith_number': '163',
@@ -976,23 +977,21 @@ void main() {
     expect(merged.nativeTranslationsFor('id').length, 1);
     expect(merged.nativeTranslationsFor('en'), isEmpty);
 
-    // The merge seam tags every pooled row, so the native card stays at one
-    // and the linked section gets the rest.
     final repo = fixtureRepo();
     final out = await repo.completeFromLinkedSourcesForTest(merged, linked);
-    expect(out.nativeTranslationsFor('id').length, 1,
-        reason: 'linked Indonesian row leaked into the native card');
-    expect(out.linkedTranslationsFor('id').length, 1);
+    expect(out.nativeTranslationsFor('id').length, 1);
+    expect(out.linkedTranslationsFor('id'), isEmpty,
+        reason: 'cross-book related row leaked into the linked section');
     expect(out.nativeTranslationsFor('en'), isEmpty);
-    expect(out.linkedTranslationsFor('en').length, 1);
-    // The English field was empty, so it was filled from the linked row and
-    // the page must say where that text came from.
-    expect(out.textEnFrom, isNotEmpty);
-    // An owned field keeps its native provenance.
+    expect(out.linkedTranslationsFor('en'), isEmpty);
+    expect(out.textEnFrom, isEmpty);
     expect(out.textIdFrom, isEmpty);
   });
 
-  test('edition selector drops Arabic and anything the tabs already show', () {
+  test('edition selector drops Arabic only; linked text identical to native stays', () {
+    // Itho decision 2026-12-31: a linked edition identical to the native text
+    // stays visible (accuracy control: cross-check native vs linked). Arabic
+    // is still skipped because the matn is shown above.
     final h = Hadith.fromJson({
       'book': 'bukhari',
       'hadith_number': '7',
@@ -1016,14 +1015,13 @@ void main() {
       },
     }, bookIdFallback: 'bukhari');
     final options = editionOptions(h);
-    expect(options.map((e) => e.lang), ['ms', 'id']);
-    expect(options.map((e) => e.text), [
-      'Terjemahan Melayu',
-      'Versi Indonesia yang berbeda',
-    ]);
-    expect(options.first.label, 'Melayu · XYZ');
+    expect(options.map((e) => e.lang), ['ms', 'id', 'id', 'en']);
     expect(options.any((e) => e.lang == 'ar'), isFalse);
-    expect(options.any((e) => e.text == 'Isi terjemahan Indonesia'), isFalse);
+    expect(options.where((e) => e.lang == 'id').map((e) => e.text).toSet(), {
+      'Isi terjemahan Indonesia',
+      'Versi Indonesia yang berbeda',
+    });
+    expect(options.first.label, 'Melayu · XYZ');
   });
 
   test('every link confidence level is carried through and named honestly', () {
@@ -1086,13 +1084,21 @@ void main() {
     expect(HadeethRepository.matnSimilar(native1776, native1776), isTrue);
   });
 
-  test('a row whose other editions only repeat the tabs offers none', () {
+  test('a row whose other editions repeat the native text still offers them', () {
+    // Itho decision 2026-12-31: linked text identical to native stays visible
+    // as an accuracy-control layer (cross-check native vs linked). Only
+    // duplicate LINKED copies are collapsed.
     final row =
         jsonDecode(
               File('test/fixtures/bukhari_rows.ndjson').readAsLinesSync().first,
             )
             as Map<String, dynamic>;
-    expect(editionOptions(Hadith.fromJson(row)), isEmpty);
+    final h = Hadith.fromJson(row);
+    final options = editionOptions(h);
+    // Every option is a linked copy distinct from the others; none may be the
+    // same linked text twice.
+    final texts = options.map((e) => '${e.lang}|${e.text}').toList();
+    expect(texts.toSet().length, texts.length);
   });
 
   test('home AI samples are drawn from the answered set', () {
