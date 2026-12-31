@@ -1281,6 +1281,9 @@ const TafseerLinker = {
     });
     
     out = out.replace(/\[(.*?)\]/g, (match, name) => {
+      // Numeric brackets are footnotes/edition markers, not scholar names:
+      // "[1]" must never become profile-detail.html?name=1.
+      if (!/[A-Za-z\u0600-\u06FF]/.test(name)) return match;
       let targetName = name;
       let displayName = name;
       
@@ -1658,24 +1661,49 @@ async function loadHadithDetail() {
   if (!fawazEditions[bookId] && editionCatalog && editionCatalog.length) {
     try {
       const targets = await window.HadeethAPI.getUpdateLinks(bookId, hadithId);
-      const seenLang = new Set();
+      // Edition files are keyed by FAWAZ numbering. An update_v8 target whose
+      // origin is `lidwa` carries a Lidwa number and must never index a Fawaz
+      // edition (Ahmad #8953 -> abudawud #3666 fetched a different hadith).
+      // Prefer the fawaz twin (fawaz_<book> + its own number); fall back to
+      // translating a lidwa-only target through links/<book>.ndjson.
+      const resolved = [];
       for (const target of targets) {
-        const memberBook = String(target.book || '');
-        if (!coreEditionBooks.includes(memberBook)) continue;
+        const rawBook = String(target.book || '');
+        if (!rawBook) continue;
+        const baseBook = rawBook.replace(/^fawaz_/, '');
+        if (!coreEditionBooks.includes(baseBook)) continue;
+        resolved.push({
+          book: baseBook,
+          n: String(target.n),
+          fawaz: rawBook.startsWith('fawaz_') || target.origin === 'fawaz',
+          score: Number(target.score) || 0,
+        });
+      }
+      // fawaz twins first, then strongest score.
+      resolved.sort((a, b) => (b.fawaz - a.fawaz) || (b.score - a.score));
+      const seenLang = new Set();
+      const usedBooks = new Set();
+      for (const t of resolved) {
+        if (usedBooks.has(t.book)) continue;
+        let hid = t.n;
+        if (!t.fawaz) {
+          hid = await window.HadeethAPI.translateNumber(t.book, t.n, 'lidwa', 'fawaz').catch(() => null);
+          if (!hid) continue; // no verified numbering pair: do not guess
+        }
+        usedBooks.add(t.book);
         for (const ed of editionCatalog) {
-          if (ed.book !== memberBook) continue;
+          if (ed.book !== t.book) continue;
           if (ed.lang === 'ara') continue;
-          const key = `${ed.lang}`;
-          if (seenLang.has(key)) continue;
-          seenLang.add(key);
+          if (seenLang.has(ed.lang)) continue;
+          seenLang.add(ed.lang);
           translationOptions.push({
             id: `fawaz-${ed.lang}-${ed.book}`,
-            label: `${ed.lang.toUpperCase()} - Fawazahmed0 (via ${memberBook} #${target.n})`,
+            label: `${ed.lang.toUpperCase()} - Fawazahmed0 (via ${t.book} (Fawaz ed.) #${hid})`,
             lang: ed.lang,
             source: 'fawaz',
-            hid: String(target.n),
-            viaBook: memberBook,
-            viaNumber: String(target.n),
+            hid: String(hid),
+            viaBook: t.book,
+            viaNumber: String(hid),
             file: `${baseUrl}/editions/${ed.lang}-${ed.book}.ndjson`
           });
         }
@@ -1869,12 +1897,17 @@ async function loadHadithDetail() {
           option.className = "bg-white dark:bg-[#1e293b] text-gray-900 dark:text-white";
           selectElem.appendChild(option);
       });
-      // Set defaults
+      // Set defaults: each dropdown defaults to its own language, never to
+      // whatever sorts first (BEN was the alphabetical winner and showed an
+      // unrelated hadith to Indonesian visitors). Fall back to the site
+      // language (ID) when the panel language has no native option.
+      const siteIsId = window.LangSystem ? window.LangSystem.isIdMode() : true;
       if (idx === 0) {
-         const defaultEn = translationOptions.find(o => o.id.includes('eng-bukhari') || (o.lang==='English' && (o.source==='fawaz' || o.source==='ab'))) || translationOptions[0];
+         const defaultEn = own.find(o => o.source === 'fawaz' || o.source === 'ab') || own[0]
+           || (siteIsId ? translationOptions.find(o => o.id === 'lidwa-id') : null);
          if (defaultEn) selectElem.value = defaultEn.id;
       } else {
-         const defaultId = translationOptions.find(o => o.id === 'mjna-id') || translationOptions.find(o => o.id === 'lidwa-id') || translationOptions[0];
+         const defaultId = translationOptions.find(o => o.id === 'mjna-id') || translationOptions.find(o => o.id === 'lidwa-id') || own[0] || translationOptions[0];
          if (defaultId) selectElem.value = defaultId.id;
       }
       
@@ -2156,10 +2189,41 @@ async function loadMatanLinksCard(bookId, hadithNumber) {
     return `${bookLabel(l.book)} #${l.number} · ${confLabel(l.confidence)}${pct}`;
   };
 
+  // Merge native/Fawaz twins: a cluster often names the same parallel twice,
+  // once under Lidwa numbering and once under Fawaz numbering (fawaz_<book>).
+  // Keep one entry per (base book, narration) carrying both numbers, and drop
+  // fawaz_-prefixed members whose lidwa twin exists (they resolve dead).
+  const merged = [];
+  const twinIndex = new Map();
+  for (const l of links) {
+    const raw = String(l.book || '');
+    const base = raw.replace(/^fawaz_/, '');
+    const isFawaz = raw.startsWith('fawaz_') || l.origin === 'fawaz';
+    const key = `${base}|${l.number}`;
+    const twinKey = `${base}|${l.score}`;
+    let target = twinIndex.get(twinKey);
+    if (!target) {
+      target = { book: base, rawBook: raw, number: l.number, origin: l.origin, confidence: l.confidence, score: l.score, fawazNumber: '', lidwaNumber: '' };
+      twinIndex.set(twinKey, target);
+      merged.push(target);
+    }
+    if (isFawaz) target.fawazNumber = String(l.number);
+    else target.lidwaNumber = String(l.number);
+    if (l.origin && l.origin !== 'rematch') target.origin = l.origin;
+  }
+  // Entries that exist only as fawaz_ twins and never resolved are dead ends.
+  const links2 = merged.filter(l => l.lidwaNumber || l.fawazNumber);
+
   // Best link first so the default selection is the strongest evidence.
-  links.sort((a, b) => (b.score || 0) - (a.score || 0));
-  select.innerHTML = links
-    .map((l, i) => `<option value="${i}">${escapeHtml(optionLabel(l))}</option>`)
+  links2.sort((a, b) => (b.score || 0) - (a.score || 0));
+  const numLabel = (l) => {
+    if (l.lidwaNumber && l.fawazNumber && l.lidwaNumber !== l.fawazNumber) {
+      return `#${l.lidwaNumber} (Fawaz ed. #${l.fawazNumber})`;
+    }
+    return `#${l.lidwaNumber || l.fawazNumber}`;
+  };
+  select.innerHTML = links2
+    .map((l, i) => `<option value="${i}">${escapeHtml(`${bookLabel(l.book)} ${numLabel(l)} · ${confLabel(l.confidence)}${l.score > 0 ? ` ${Math.round(l.score * 100)}%` : ''}`)}</option>`)
     .join('');
   card.style.display = 'flex';
   note.innerHTML = isId
@@ -2167,25 +2231,34 @@ async function loadMatanLinksCard(bookId, hadithNumber) {
     : 'Text from another book whose Arabic matn matched by measurement. The match label is a text-similarity score, not a scholar\'s ruling that the hadiths are the same. Check the wording before quoting.';
 
   const show = async (i) => {
-    const link = links[i];
+    const link = links2[i];
     if (!link) return;
     body.innerText = isId ? 'Memuat…' : 'Loading…';
     let text = null;
     try {
-      // Resolve the target under its own book+number. The stored number is the
-      // number in that book's own dataset, so the prefix follows the link's
-      // origin rather than the page's active dataset.
-      const targetDs = link.origin === 'fawaz' ? 'fawaz' : (link.origin === 'lidwa' ? 'lidwa' : 'fawaz');
-      const row = await window.HadeethAPI.getHadith(link.book, link.number, targetDs);
-      text = row ? (row.text_ar || '') : null;
+      // Resolve under the entry's own base book + number. Prefer the Lidwa
+      // number (the corpus the page's links were scored against); a fawaz-only
+      // entry resolves as fawaz. `rematch` origin lost its dataset tag on
+      // export; its source side is the Lidwa corpus.
+      if (link.lidwaNumber) {
+        const row = await window.HadeethAPI.getHadith(link.book, link.lidwaNumber, 'lidwa');
+        text = row ? (row.text_ar || '') : null;
+      } else if (link.fawazNumber) {
+        const row = await window.HadeethAPI.getHadith(link.book, link.fawazNumber, 'fawaz');
+        text = row ? (row.text_ar || '') : null;
+      }
     } catch (e) {
       text = null;
     }
-    body.innerText = text && text.trim().length
-      ? text
-      : (isId ? 'Teks Arab tidak tersedia untuk tautan ini.' : 'Arabic text unavailable for this link.');
+    const linkNumber = link.lidwaNumber || link.fawazNumber;
+    const linkUrl = `hadith.html?book=${encodeURIComponent(link.book)}&id=${encodeURIComponent(linkNumber)}`;
+    const openLabel = isId ? 'Buka halaman hadis ini' : 'Open this hadith page';
     body.dir = 'rtl';
     body.style.textAlign = 'right';
+    body.innerHTML = (text && text.trim().length
+      ? escapeHtml(text)
+      : (isId ? 'Teks Arab tidak tersedia untuk tautan ini.' : 'Arabic text unavailable for this link.'))
+      + `<div style="direction:ltr;text-align:left;margin-top:.75rem"><a href="${linkUrl}" class="text-secondary dark:text-[#10b981] underline font-semibold">${openLabel} (${escapeHtml(bookLabel(link.book))} ${escapeHtml(numLabel(link))})</a></div>`;
   };
 
   select.onchange = () => show(Number(select.value) || 0);
