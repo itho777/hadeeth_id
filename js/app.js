@@ -1696,10 +1696,11 @@ async function loadHadithDetail() {
           if (ed.lang === 'ara') continue;
           if (seenLang.has(ed.lang)) continue;
           seenLang.add(ed.lang);
+          const langName = ({ eng: 'English', ind: 'Indonesian', ben: 'Bengali', fra: 'French', rus: 'Russian', tam: 'Tamil', tur: 'Turkish', urd: 'Urdu' })[ed.lang] || ed.lang;
           translationOptions.push({
             id: `fawaz-${ed.lang}-${ed.book}`,
             label: `${ed.lang.toUpperCase()} - Fawazahmed0 (via ${t.book} (Fawaz ed.) #${hid})`,
-            lang: ed.lang,
+            lang: langName,
             source: 'fawaz',
             hid: String(hid),
             viaBook: t.book,
