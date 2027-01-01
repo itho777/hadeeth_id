@@ -161,6 +161,11 @@ class _ChaptersPageState extends State<ChaptersPage> {
         children: [
           Row(
             children: [
+              // Classification (Jami', Sunan, Musnad…) is the book's genre;
+              // the grade summary is authenticity. Show both so a Jami' book
+              // is never read as belonging to a "Sahih" category.
+              GradeBadge(label: book.classLabel(lang), tier: 'class', small: true),
+              const SizedBox(width: 6),
               GradeBadge(label: book.gradeSummary.isEmpty ? '—' : book.gradeSummary, tier: book.isSahih ? 'sahih' : 'unknown', small: true),
               const Spacer(),
               Text('${book.totalChapters} ${t('kitab / chapters', 'kitab / bab', lang)}'.toUpperCase(), style: HText.labelSm.copyWith(color: Brand.goldLight, fontSize: 8.5)),
