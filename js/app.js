@@ -151,7 +151,7 @@ const UI_I18N = {
     chain_of_narrators: "Chain of Narration (Sanad)",
     full_sanad_graph: "View Full Interactive Sanad Graph →",
     role_sahabi: "Sahabi (Companion)",
-    footer_text: "© 2026 hadeeth.id - Digital Hadith Manuscript Preservation · v2.0.0.2 beta"
+    footer_text: "© 2026 hadeeth.id - Digital Hadith Manuscript Preservation · v2.0.2-beta"
   },
   id: {
     nav_books: "Kitab",
@@ -190,7 +190,7 @@ const UI_I18N = {
     chain_of_narrators: "Rantai Perawi (Sanad)",
     full_sanad_graph: "Lihat Grafik Interaktif Sanad Lengkap →",
     role_sahabi: "Sahabat",
-    footer_text: "© 2026 hadeeth.id - Pelestarian Manuskrip Hadits Digital · v2.0.0.2 beta"
+    footer_text: "© 2026 hadeeth.id - Pelestarian Manuskrip Hadits Digital · v2.0.2-beta"
   }
 };
 
