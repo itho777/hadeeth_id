@@ -27,6 +27,11 @@ from collections import defaultdict
 from pathlib import Path
 
 SRC = Path(r"C:/Users/waverider/Downloads/takhrij6917/final-links-6917.ndjson")
+# Hand-verified supplements: rows the 6,917 artifact omits although the source
+# text names the book outright (Nawawi #1 says "في صحيحيهما", naming both
+# imams, but the artifact carries only the Muslim half). Kept in a separate
+# file so the 6,917 artifact stays byte-identical to what Smith validated.
+SUPPLEMENT = Path(r"G:/hadeeth_id_main/data/takhrij_supplement.ndjson")
 OUT = Path(r"G:/hadeeth_id_main/export_takhrij_v1")
 BUCKET = "hadeeth-id-static"
 ACCOUNT = "0f1e9510fccd3058326be7b5b5ee6802"
@@ -156,6 +161,15 @@ def main():
 
     rows = [json.loads(l) for l in open(args.src, encoding="utf-8") if l.strip()]
     print(f"rows {len(rows)}")
+    if SUPPLEMENT.exists():
+        sup = [json.loads(l) for l in open(SUPPLEMENT, encoding="utf-8") if l.strip()]
+        have = {(r.get("source_book"), str(r.get("source_id")), r.get("target_book"),
+                 str(r.get("target_id"))) for r in rows}
+        added = [r for r in sup
+                 if (r.get("source_book"), str(r.get("source_id")), r.get("target_book"),
+                     str(r.get("target_id"))) not in have]
+        rows += added
+        print(f"supplement {len(sup)} rows, {len(added)} new")
     by_book = build(rows)
     books = emit(by_book, Path(args.out))
     total = sum(len(v) for v in by_book.values())
