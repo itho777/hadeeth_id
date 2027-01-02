@@ -274,6 +274,66 @@ class HadeethRepository {
     return row.copyWith(otherTexts: otherTexts);
   }
 
+  /// Explicit-source takhrij links for one hadith (`links/takhrij_v1`).
+  ///
+  /// These are citations the source text states outright — "rawahu al-Bukhari",
+  /// "diriwayatkan oleh al-Bukhari dan Muslim" — not a measured matn score, so
+  /// they are a distinct section from `relatedFor`. Positional tuple:
+  ///   [book, number, basis, confidence, c4, english_target_id,
+  ///    english_available, english_note, form, cited_number]
+  Future<List<Map<String, String>>> takhrijFor(
+    String bookId,
+    String number,
+  ) async {
+    final key = "takhrij_v1_index_$bookId";
+    var cached = _crossLinkCache[key];
+    if (cached == null) {
+      cached = remote
+          .fetchNdjson("links/takhrij_v1/${bookId}_index.ndjson")
+          .catchError((_) => <Map<String, dynamic>>[]);
+      _crossLinkCache[key] = cached;
+    }
+    final index = await cached;
+    Map<String, dynamic>? entry;
+    for (final row in index) {
+      if ('${row["n"] ?? ""}' == number) {
+        entry = row;
+        break;
+      }
+    }
+    if (entry == null) return const [];
+    final start = (entry["s"] as num?)?.toInt();
+    final end = (entry["e"] as num?)?.toInt();
+    if (start == null || end == null || end < start) return const [];
+    final text =
+        await remote.fetchRange("links/takhrij_v1/$bookId.ndjson", start, end);
+    final rows = parseNdjson(text).whereType<Map>().toList();
+    if (rows.isEmpty) return const [];
+    final targets = rows.first["t"];
+    if (targets is! List) return const [];
+    return targets
+        .whereType<List>()
+        .where((t) => t.length >= 2)
+        .map((t) => <String, String>{
+              "book": '${t[0]}',
+              "number": '${t[1]}',
+              "basis": t.length > 2 ? '${t[2] ?? ""}' : "",
+              "confidence": t.length > 3 ? '${t[3] ?? ""}' : "",
+              "score": t.length > 4 ? '${t[4] ?? ""}' : "",
+              "englishNumber": t.length > 5 && t[5] != null ? '${t[5]}' : "",
+              "englishAvailable":
+                  t.length > 6 ? ('${t[6]}' == 'true' ? 'true' : 'false') : 'false',
+              "englishNote": t.length > 7 && t[7] != null ? '${t[7]}' : "",
+              "citedNumber": t.length > 9 && t[9] != null ? '${t[9]}' : "",
+            })
+        .toList()
+      ..sort((a, b) {
+        final sa = double.tryParse(a["score"] ?? "") ?? 0;
+        final sb = double.tryParse(b["score"] ?? "") ?? 0;
+        return sb.compareTo(sa);
+      });
+  }
+
   /// Cross-book targets for one hadith from the v6 Update links package.
   ///
   /// Cross-book related hadiths (similar matn), shown as their OWN entries.

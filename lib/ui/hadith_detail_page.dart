@@ -53,6 +53,11 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
   bool _numberingBusy = false;
   List<Map<String, String>> _related = const [];
 
+  /// Explicit-source takhrij rows for this hadith (`links/takhrij_v1`).
+  /// A citation the text states, rendered above the similarity list so a
+  /// stated source is never read as a measured match.
+  List<Map<String, String>> _takhrij = const [];
+
   @override
   void initState() {
     super.initState();
@@ -65,6 +70,7 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
       _error = null;
       _editionKey = null;
       _related = const [];
+      _takhrij = const [];
     });
     final repo = context.read<HadeethRepository>();
     final state = context.read<AppState>();
@@ -95,9 +101,13 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
       final related = await repo
           .relatedFor(widget.bookId, h.number)
           .catchError((_) => <Map<String, String>>[]);
+      final takhrij = await repo
+          .takhrijFor(widget.bookId, h.number)
+          .catchError((_) => <Map<String, String>>[]);
       if (!mounted) return;
       setState(() {
         _related = related;
+        _takhrij = takhrij;
         _hadith = syarah != null ? h.copyWith(syarah: syarah) : h;
         _bookTitle =
             widget.bookTitle ?? book?.title(state.lang) ?? widget.bookId;
@@ -273,6 +283,8 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
                         _sanadCard(context, _hadith!, state, lang),
                         const SizedBox(height: 18),
                         _gradingsCard(context, _hadith!, lang),
+                        const SizedBox(height: 18),
+                        _takhrijCard(context, lang),
                         const SizedBox(height: 18),
                         _relatedCard(context, lang),
                         const SizedBox(height: 18),
@@ -1315,6 +1327,77 @@ class _HadithDetailPageState extends State<HadithDetailPage> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// Explicit-source takhrij: the book the text itself names ("rawahu
+  /// al-Bukhari"). Rendered above the similarity list so a stated citation is
+  /// never read as a measured match.
+  Widget _takhrijCard(BuildContext context, String lang) {
+    if (_takhrij.isEmpty) return const SizedBox.shrink();
+    final p = context.p;
+    return CardSurface(
+      padding: const EdgeInsets.fromLTRB(16, 15, 16, 13),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.menu_book_outlined, size: 14, color: p.emerald),
+              const SizedBox(width: 6),
+              Text(
+                t('CITED SOURCE (EXPLICIT TAKHRIJ)',
+                    'SUMBER YANG DISEBUT (TAKHRIJ EKSPLISIT)', lang),
+                style: HText.labelSm.copyWith(color: p.emerald, fontSize: 9),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            t(
+              'The book is named in the hadith text itself. The link opens that book under its own number.',
+              'Kitab ini disebut langsung di teks hadits. Tautan membuka kitab itu dengan nomornya sendiri.',
+              lang,
+            ),
+            style: HText.bodySm.copyWith(color: p.textMuted, height: 1.4),
+          ),
+          const SizedBox(height: 10),
+          for (final r in _takhrij)
+            InkWell(
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => HadithDetailPage(
+                    bookId: r['book']!,
+                    number: r['number']!,
+                  ),
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '${r['book']} #${r['number']}',
+                        style: HText.bodySm.copyWith(color: p.textPrimary),
+                      ),
+                    ),
+                    if ((r['englishNumber'] ?? '').isNotEmpty &&
+                        r['englishAvailable'] == 'true')
+                      Text(
+                        t('EN ed.', 'ed. EN', lang),
+                        style: HText.labelSm.copyWith(
+                            fontSize: 9, color: p.textMuted),
+                      ),
+                    const SizedBox(width: 6),
+                    Icon(Icons.chevron_right_rounded,
+                        size: 16, color: p.textMuted),
+                  ],
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

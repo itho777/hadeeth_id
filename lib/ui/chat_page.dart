@@ -11,6 +11,7 @@ import '../state/app_state.dart';
 import '../state/nav_controller.dart';
 import '../theme.dart';
 import 'hadith_detail_page.dart';
+import 'quran_ayah_page.dart';
 import 'topic_detail_page.dart';
 import 'widgets.dart';
 
@@ -525,10 +526,23 @@ class _ChatPageState extends State<ChatPage> {
       );
       return;
     }
-    // tafseer.id ayah deep-link -> open the topic-level equivalent: a Quranic
-    // citation has no hadith screen, so it stays a browser hand-off, but a
-    // tafseer TOPIC link is a curated list — resolved below.
+    // tafseer.id ayah deep-link -> in-app Qur'an page. A hadith app has no
+    // Qur'an screen, so this used to fall through to the browser and cold-boot
+    // it; the citation is still readable inside the app, same tab, back
+    // returns to Razi.
     final fragment = uri.fragment;
+    final ayahMatch = RegExp(r'^sura/(\d+)/verse/(\d+)$').firstMatch(fragment.trim());
+    if (ayahMatch != null) {
+      final surah = int.tryParse(ayahMatch.group(1)!);
+      final ayah = int.tryParse(ayahMatch.group(2)!);
+      if (surah != null && ayah != null && surah >= 1 && surah <= 114 && ayah >= 1) {
+        if (!mounted) return;
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => QuranAyahPage(surah: surah, ayah: ayah)),
+        );
+        return;
+      }
+    }
     if (fragment.startsWith('topic/')) {
       final slug = fragment.substring('topic/'.length);
       final topic = await _resolveTopicSlug(slug);
