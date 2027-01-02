@@ -1617,6 +1617,55 @@ const HadeethAPI = {
    * Returns [] when the book has no links file, so a caller can render an empty
    * section instead of failing the page.
    */
+  /**
+   * Explicit-source takhrij links for one hadith.
+   *
+   * `links/takhrij_v1/<book>_index.ndjson` + a byte-range read of the body.
+   * Unlike `getMatanLinks` (measured matn similarity, a pointer only) these are
+   * citations the source text states outright — "rawahu al-Bukhari", "diriwayatkan
+   * oleh al-Bukhari dan Muslim". Positional tuple so the tail can grow:
+   *   [book, number, basis, confidence, c4, english_target_id,
+   *    english_available, english_note, form, cited_number]
+   */
+  async getTakhrijLinks(bookId, hadithNumber) {
+    const version = 'takhrij_v1';
+    if (!this.takhrijCache) this.takhrijCache = {};
+    const indexKey = `${version}_${bookId}`;
+    if (!this.takhrijCache[indexKey]) {
+      this.takhrijCache[indexKey] = (async () => {
+        const res = await this._get(`links/${version}/${encodeURIComponent(bookId)}_index.ndjson`, {}, 20000);
+        return res ? parseNdjson(await res.text()) : [];
+      })();
+    }
+    const index = await this.takhrijCache[indexKey];
+    if (!Array.isArray(index) || !index.length) return [];
+    const entry = index.find((e) => String(e.n) === String(hadithNumber));
+    if (!entry) return [];
+    const start = Number(entry.s);
+    const end = Number(entry.e);
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return [];
+    const res = await this._get(`links/${version}/${encodeURIComponent(bookId)}.ndjson`,
+      { headers: { 'Range': `bytes=${start}-${end}` } }, 20000);
+    if (!res) return [];
+    const rows = parseNdjson(await res.text());
+    const targets = rows.length ? rows[0].t : null;
+    if (!Array.isArray(targets)) return [];
+    return targets
+      .filter((t) => Array.isArray(t) && t.length >= 2)
+      .map((t) => ({
+        book: String(t[0]),
+        number: String(t[1]),
+        basis: t.length > 2 ? String(t[2] || '') : '',
+        confidence: t.length > 3 ? String(t[3] || '') : '',
+        c4: t.length > 4 ? Number(t[4]) || 0 : 0,
+        englishTargetId: t.length > 5 && t[5] !== null ? String(t[5]) : '',
+        englishAvailable: t.length > 6 ? !!t[6] : false,
+        englishNote: t.length > 7 && t[7] ? String(t[7]) : '',
+        form: t.length > 8 ? String(t[8] || '') : '',
+        citedNumber: t.length > 9 && t[9] !== null ? String(t[9]) : '',
+      }));
+  },
+
   async getMatanLinks(bookId, hadithNumber, version = 'update_v8') {
     if (!this.matanLinksCache) this.matanLinksCache = {};
     const indexKey = `${version}_${bookId}`;

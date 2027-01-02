@@ -151,7 +151,7 @@ const UI_I18N = {
     chain_of_narrators: "Chain of Narration (Sanad)",
     full_sanad_graph: "View Full Interactive Sanad Graph →",
     role_sahabi: "Sahabi (Companion)",
-    footer_text: "© 2026 hadeeth.id - Digital Hadith Manuscript Preservation · v2.0.2-beta"
+    footer_text: "© 2026 hadeeth.id - Digital Hadith Manuscript Preservation · v2.0.3-beta"
   },
   id: {
     nav_books: "Kitab",
@@ -190,7 +190,7 @@ const UI_I18N = {
     chain_of_narrators: "Rantai Perawi (Sanad)",
     full_sanad_graph: "Lihat Grafik Interaktif Sanad Lengkap →",
     role_sahabi: "Sahabat",
-    footer_text: "© 2026 hadeeth.id - Pelestarian Manuskrip Hadits Digital · v2.0.2-beta"
+    footer_text: "© 2026 hadeeth.id - Pelestarian Manuskrip Hadits Digital · v2.0.3-beta"
   }
 };
 
@@ -1284,6 +1284,11 @@ const TafseerLinker = {
       // Numeric brackets are footnotes/edition markers, not scholar names:
       // "[1]" must never become profile-detail.html?name=1.
       if (!/[A-Za-z\u0600-\u06FF]/.test(name)) return match;
+      // A citation phrase is not a person. "[Diriwayatkan oleh al-Bukhari dan
+      // Muslim]" and "[رواه البخاري]" are takhrij wording: linking them sends the
+      // reader to a scholar profile that does not exist.
+      const CITATION = /(?:diriwayatkan|riwayat|hadits|hadith|diwayatkan|رواه|أخرجه|اخرجه|أصل|الحديث|\bHR\.?\b)/i;
+      if (CITATION.test(name)) return match;
       let targetName = name;
       let displayName = name;
       
@@ -2111,7 +2116,117 @@ async function loadHadithDetail() {
   // delays the hadith itself.
   loadMatanLinksCard(bookId, hadithId).catch(err => console.warn('Matan links load failed:', err));
 
+  // Explicit-source takhrij (links/takhrij_v1): the citations the source text
+  // itself states. Rendered above the similarity card so a stated citation is
+  // never confused with a measured match.
+  loadTakhrijCard(bookId, hadithId).catch(err => console.warn('Takhrij load failed:', err));
+
   if (window.LangSystem) window.LangSystem.apply(window.LangSystem.get());
+}
+
+/**
+ * Render the explicit-source takhrij card for one hadith.
+ *
+ * These entries are citations the source text states outright ("rawahu
+ * al-Bukhari wa Muslim", "diriwayatkan oleh al-Bukhari dan Muslim") — not a
+ * measured matn score. So the copy never says "match": it says the book is
+ * named in the text, and the target is opened under its OWN book and number.
+ *
+ * The borrowed translation panel is not fed from here: a cross-book narration
+ * is a separate hadith, and Itho's 2026-12-31 decision stopped cross-book
+ * borrowing. A row with no English shows the source's own honest note.
+ */
+async function loadTakhrijCard(bookId, hadithNumber) {
+  const card = document.getElementById('takhrij-card');
+  const select = document.getElementById('takhrij-select');
+  const note = document.getElementById('takhrij-note');
+  const body = document.getElementById('takhrij-text');
+  if (!card || !select || !note || !body || !window.HadeethAPI) return;
+
+  let links = [];
+  try {
+    links = await window.HadeethAPI.getTakhrijLinks(bookId, hadithNumber);
+  } catch (e) {
+    links = [];
+  }
+  if (!Array.isArray(links) || links.length === 0) {
+    card.style.display = 'none';
+    return;
+  }
+
+  const isId = window.LangSystem && window.LangSystem.isIdMode();
+  const bookNames = { bukhari: 'Sahih al-Bukhari', muslim: 'Sahih Muslim',
+    abudawud: 'Sunan Abu Dawood', tirmidhi: "Jami' al-Tirmidhi",
+    nasai: "Sunan an-Nasa'i", ibnmajah: 'Sunan Ibn Majah', malik: 'Muwatta Malik',
+    ahmad: 'Musnad Ahmad', darimi: 'Sunan ad-Darimi', nawawi: 'Forty Nawawi',
+    riyad: 'Riyad as-Salihin', mishkat: 'Mishkat al-Masabih', masabih: 'Masabih as-Sunnah',
+    tabarani: 'al-Tabarani', ibnuhibban: 'Sahih Ibn Hibban',
+    ibnukhuzaimah: 'Sahih Ibn Khuzaimah', mustadrak: 'al-Mustadrak',
+    daruquthni: 'Sunan ad-Daruquthni', maani: "Ma'ani al-Athar",
+    muntaqa: 'Muntaqa al-Akhbar', syafii: "Musnad ash-Shafi'i",
+    shah: 'Shah Waliullah', bulugh: 'Bulugh al-Maram', adab: 'al-Adab al-Mufrad',
+    shamail: 'Shamail at-Tirmidhi', qudsi: 'Hadith Qudsi', umdat: 'Umdat al-Ahkam' };
+  const bookLabel = (b) => bookNames[String(b).replace(/^fawaz_/, '')] || String(b).toUpperCase();
+
+  // Strongest evidence first: the c4 the artifact carries.
+  links.sort((a, b) => (b.c4 || 0) - (a.c4 || 0));
+
+  const numLabel = (l) => `#${l.number}`;
+  select.innerHTML = links
+    .map((l, i) => `<option value="${i}">${escapeHtml(`${bookLabel(l.book)} ${numLabel(l)}${l.citedNumber ? ` (cited ${escapeHtml(l.citedNumber)})` : ''}`)}</option>`)
+    .join('');
+  card.style.display = 'flex';
+  note.innerHTML = isId
+    ? 'Kitab ini disebut langsung di teks hadits (rawahu / diriwayatkan oleh). Tautan membuka kitab dan nomornya sendiri; kemiripan matan bukan dasarnya.'
+    : 'The book is named in the hadith text itself (rawahu / narrated by). The link opens that book under its own number; matn similarity is not the basis.';
+
+  const show = async (i) => {
+    const link = links[i];
+    if (!link) return;
+    body.innerText = isId ? 'Memuat…' : 'Loading…';
+    let text = null;
+    let textNote = '';
+    try {
+      // Resolve under the entry's own book + number in the Lidwa space (the
+      // numbering the artifact's target_id was verified against).
+      const row = await window.HadeethAPI.getHadith(link.book, link.number, 'lidwa');
+      text = row ? (row.text_ar || '') : null;
+      if (row && row.text_id) textNote = row.text_id;
+    } catch (e) {
+      text = null;
+    }
+    const url = `hadith.html?book=${encodeURIComponent(link.book)}&id=${encodeURIComponent(link.number)}`;
+    const openLabel = isId ? 'Buka halaman hadis ini' : 'Open this hadith page';
+
+    // English panel: only when the artifact says a verified English target
+    // exists. Otherwise print the source's own note — never a guess.
+    let enBlock = '';
+    if (link.englishAvailable && link.englishTargetId) {
+      enBlock = `<div style="direction:ltr;text-align:left;margin-top:.75rem" class="text-xs text-outline dark:text-gray-400">
+        <span class="block mb-1 font-semibold">${isId ? 'Terjemahan Inggris' : 'English translation'}: ${escapeHtml(bookLabel(link.book))} #${escapeHtml(link.englishTargetId)} (Fawaz ed.)</span>
+        <a href="hadith.html?book=${encodeURIComponent(link.book)}&id=${encodeURIComponent(link.englishTargetId)}" class="text-secondary dark:text-[#10b981] underline font-semibold">${isId ? 'Buka edisi Inggris' : 'Open the English edition'}</a>
+      </div>`;
+    } else if (link.englishNote) {
+      enBlock = `<div style="direction:ltr;text-align:left;margin-top:.5rem" class="text-[11px] text-amber-600 dark:text-amber-400">${escapeHtml(link.englishNote)}</div>`;
+    } else if (!link.englishAvailable) {
+      enBlock = `<div style="direction:ltr;text-align:left;margin-top:.5rem" class="text-[11px] text-amber-600 dark:text-amber-400">${isId ? 'Terjemahan Inggris tidak tersedia untuk sumber ini.' : 'No English translation is available for this source.'}</div>`;
+    }
+
+    const idBlock = textNote
+      ? `<div style="direction:ltr;text-align:left;margin-top:.75rem" class="text-xs text-on-surface-variant dark:text-gray-300 leading-relaxed">${escapeHtml(textNote)}</div>`
+      : '';
+
+    body.dir = 'rtl';
+    body.style.textAlign = 'right';
+    body.innerHTML = (text && text.trim().length
+      ? escapeHtml(text)
+      : (isId ? 'Teks Arab tidak tersedia untuk tautan ini.' : 'Arabic text unavailable for this link.'))
+      + `<div style="direction:ltr;text-align:left;margin-top:.75rem"><a href="${url}" class="text-secondary dark:text-[#10b981] underline font-semibold">${openLabel} (${escapeHtml(bookLabel(link.book))} ${escapeHtml(numLabel(link))})</a></div>`
+      + idBlock + enBlock;
+  };
+
+  select.onchange = () => show(Number(select.value));
+  show(0);
 }
 
 /**
@@ -2514,9 +2629,26 @@ async function loadHadithList() {
     };
     const abBook = abBookMap[bookId] || bookId;
     try {
-      const resp = await fetch(`${window.HadeethAPI.dataUrl}/sources/ahmedbaset/by_chapter/${abBook}/${chapterId}.json`);
-      if (resp.ok) {
-        const abChapter = await resp.json();
+      // A book whose whole text sits in one chapter (Forty Nawawi, Qudsi,
+      // Bulugh chapter 0) has no by_chapter file — the CDN answers 404 and the
+      // list rendered "0 of 0". Fall back to the whole-book object and filter
+      // by chapterId, which is what the by_chapter files are cut from.
+      let abChapter = null;
+      const chapResp = await fetch(`${window.HadeethAPI.dataUrl}/sources/ahmedbaset/by_chapter/${abBook}/${chapterId}.json`);
+      if (chapResp.ok) {
+        abChapter = await chapResp.json();
+      } else {
+        const bookResp = await fetch(`${window.HadeethAPI.dataUrl}/sources/ahmedbaset/by_book/${abBook}.json`);
+        if (bookResp.ok) {
+          const whole = await bookResp.json();
+          const all = whole.hadiths || [];
+          const chId = parseInt(chapterId);
+          const rows = chId === 0 ? all : all.filter(h => parseInt(h.chapterId) === chId);
+          const ch = (whole.chapters || []).find(c => parseInt(c.id) === chId) || (whole.chapters || [])[0] || {};
+          abChapter = { chapter: ch, hadiths: rows, metadata: whole.metadata };
+        }
+      }
+      if (abChapter) {
         const chapTitleEn = abChapter.chapter?.english || `Chapter ${chapterId}`;
         const chapTitleAr = abChapter.chapter?.arabic || '';
         if (chTitleEn) chTitleEn.innerText = chapTitleEn;

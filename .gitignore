@@ -94,3 +94,4 @@ export/
 # Search pre-index shards (391 MB of regenerable NDJSON; source of truth is R2)
 # scripts/build_preindex.py rebuilds them from export_site/api and the bucket.
 export_site/search/
+export_takhrij_v1/

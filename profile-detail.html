@@ -423,7 +423,7 @@
 <script src="js/auth.js"></script>
 <script src="js/api.js?v=pres1"></script>
 <script src="js/rawi_overrides.js?v=ov1"></script>
-<script src="js/app.js?v=20261231e"></script>
+<script src="js/app.js?v=20270102a"></script>
 
 
 <script>
@@ -502,6 +502,44 @@
       if (!rawi) {
           const rawisDict = await window.HadeethAPI.getActiveRawis();
           rawi = rawisDict[rawiId] || null;
+          // A bracket link carries a NAME, not an id (TafseerLinker writes
+          // profile-detail.html?name=<phrase>). Resolve it against the roster by
+          // exact display name, case-insensitively — and if nothing matches, say
+          // so instead of leaving every field on its "Loading..." placeholder
+          // (the page's default text) while the badge shows another scholar's
+          // count.
+          if (!rawi && params.get('name')) {
+              const want = String(params.get('name')).trim().toLowerCase().replace(/\s+/g, ' ');
+              const norm = (s) => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
+              for (const [k, v] of Object.entries(rawisDict || {})) {
+                  if (norm(v.en) === want || norm(v.name_en) === want || norm(v.id) === want) {
+                      rawi = v;
+                      break;
+                  }
+              }
+              if (!rawi) {
+                  const h1 = document.getElementById('profile-english-name');
+                  const bc = document.getElementById('breadcrumb-name');
+                  if (h1) h1.innerText = params.get('name');
+                  if (bc) bc.innerText = params.get('name');
+                  const badge = document.getElementById('total-hadith-badge');
+                  if (badge) badge.textContent = '—';
+                  const txBadge = document.getElementById('transmitted-count-badge');
+                  if (txBadge) txBadge.textContent = '—';
+                  const grid = document.getElementById('transmitted-hadiths-grid');
+                  if (grid) grid.innerHTML = '<div class="p-6 text-center text-xs text-outline dark:text-gray-400">'
+                    + 'No narrator record in the roster for this name. The bracket in the hadith text is a citation phrase or a spelling that the roster does not carry.'
+                    + '</div>';
+                  const ids = ['profile-nasab','profile-kunyah','profile-settled','profile-dates','profile-parents'];
+                  ids.forEach(id => { const el = document.getElementById(id); if (el) el.innerText = '—'; });
+                  const gradeBadge = document.getElementById('profile-grade-badge');
+                  if (gradeBadge) gradeBadge.innerText = 'Grade: —';
+                  const headerGrade = document.getElementById('profile-header-grade');
+                  if (headerGrade) headerGrade.innerText = '—';
+                  const gen = document.getElementById('profile-gen-badge');
+                  if (gen) gen.innerText = '—';
+              }
+          }
       }
 
       if (rawi) {
